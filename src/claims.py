@@ -24,6 +24,28 @@ DEFECT_CLAIMS = {
 }
 
 
+# When several checks fail at once, the oracle reports the claim that comes first here.
+# The order depends only on the claims, never on the order of the checks or on which
+# defect is switched on (settles review point 4 of design section 16): concrete faults
+# in the stored numbers first, then what a person sees, then the log, then anything else.
+CLAIM_PRIORITY = (
+    "negative_stock",
+    "over_issue_accepted",
+    "wrong_balance",
+    "low_stock_warning_missing",
+    "low_stock_warning_unexpected",
+    "movement_log_wrong",
+    "other",
+)
+
+
+def choose_claim(claims: list[dict]) -> dict | None:
+    """The one counting claim among several, by CLAIM_PRIORITY."""
+    if not claims:
+        return None
+    return min(claims, key=lambda c: (CLAIM_PRIORITY.index(c["claim"]), str(sorted(c.items()))))
+
+
 class ClaimError(ValueError):
     pass
 
