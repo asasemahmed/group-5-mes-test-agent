@@ -145,6 +145,7 @@ class RunRecord:
     counters: dict = field(default_factory=dict)
     usage: dict = field(default_factory=dict)
     notes: list = field(default_factory=list)
+    progress: dict = field(default_factory=dict)   # while running: phase, wall-clock times, child identities
     os: str = field(default_factory=lambda: f"{platform.system()} {platform.release()}")
     started_at: str = field(default_factory=utc_now)
     finished_at: str | None = None

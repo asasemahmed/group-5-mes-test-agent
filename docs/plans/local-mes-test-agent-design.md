@@ -239,9 +239,13 @@ and process start time are written to `worker.json` in the run folder.
 The verdict is written to `run.json` at that point. Collecting final-state facts afterwards has
 a separate 20 s limit; if it fails, the verdict and the published duration stay as they are and
 the facts are marked missing. The supervisor's hard limit is the sum plus start-up allowance and
-margin. Inside the worker a watchdog ends the tester phase at its deadline and gives
-`AGENT_ERROR` (`timeout`); if the worker does not react, the supervisor kills it and, when no
-verdict was written yet, writes `AGENT_ERROR` (`killed`).
+margin. Inside the worker the tester's deadline is enforced cooperatively: browser waits are
+capped to the time left and the agent loop checks it between steps, which gives `AGENT_ERROR`
+(`timeout`). The worker also writes its act deadline to `run.json`; a tester that blocks
+completely is killed by the supervisor once that deadline plus 5 s has passed, also recorded as
+`AGENT_ERROR` (`timeout`), with the act time measured up to the kill and marked censored. A
+worker still alive at the hard limit is killed and, when no verdict was written yet, recorded
+as `AGENT_ERROR` (`killed`).
 
 For `agent_with_verification` the oracle needs the facts to judge, so they are collected once,
 inside the judge phase, and stored together with the verdict in one atomic write; they are not
@@ -728,10 +732,10 @@ before that step counts as done.
 |---|---|---|---|
 | Seeing a part in text-only mode | high | Settled in 2.4: only the part's inventory row or detail section counts, never the dropdown or the result page; in text mode the whole row, with stock and status, must be in the sent text (`src/harness/evidence.py`). The agent loop must use it in 5.5. | 5.5 |
 | Looking at the balance in text-only mode | high | Settled in 2.4 by the same rule: a sighting after the submission always includes the stock value; the result page does not count. The agent runs must use it in 5.6. | 5.6 |
-| Clean-up of a stuck run that already has a verdict | high | `recover` must check every registered worker, also when a verdict exists, and keep that verdict. The worker must be registered before it starts its own children. | 4.2, 6.3 |
+| Clean-up of a stuck run that already has a verdict | high | Settled for single runs in 4.2: the supervisor registers the worker in `worker.json` before the worker may start any child, and `recover` kills every registered worker that is still alive, verdict or not, plus its mini MES, and keeps a verdict that was written (`src/harness/supervisor.py`). The benchmark's own stop and resume must use it in 6.3. | 6.3 |
 | One counting claim from the oracle | high | Settled in 3.2: when several checks fail, the oracle reports the claim that comes first in the fixed `CLAIM_PRIORITY` list (`src/claims.py`), independent of the order of the checks and of the enabled defect; all failed checks stay in the record. Scoring must use this claim in 6.1. | 6.1 |
 | Files changing during a benchmark | high | Scored workers should run from one frozen copy of the hashed inputs, or the experiment must become ineligible when a file changes between workers. | 6.2 |
 | Order of scoring tests | middle | The tests in 5.6 that expect "correct pass" and "detected" need the scorer of 6.1. Move those checks to 6.1 or build the scorer first. | 5.6, 6.1 |
 | Attempts log | middle | A scored attempt must be written to `attempts.jsonl` when it starts, and unfinished attempts reconciled from their folders before publication. | 6.1, 6.2 |
-| Time of a killed run | middle | Define how the published duration counts a run that was killed during the tester phase. | 4.2, 6.1 |
+| Time of a killed run | middle | Record side settled in 4.2: a run killed during the act phase gets its act time measured up to the kill and is marked `censored`. How the summary treats censored times is decided in 6.1. | 6.1 |
 | Observation mode after the trials | middle | If step 5.7 switches the mode, it must be written into `data/scored_experiment.yaml` before the tag `agent-v1`. | 5.7 |
