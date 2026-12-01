@@ -1,13 +1,18 @@
-"""API oracle: checks MES state through its read-only REST API."""
+"""API oracle: reads the mini MES through its read-only REST API."""
 
-import os
+import httpx
 
 
 class ApiInspector:
-    def __init__(self, base_url: str | None = None):
-        self.base_url = base_url or os.getenv("MES_BASE_URL", "http://localhost:8080")
+    def __init__(self, base_url: str, timeout: float = 5.0):
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+
+    def _get(self, path: str):
+        response = httpx.get(f"{self.base_url}{path}", timeout=self.timeout)
+        response.raise_for_status()
+        return response.json()
 
     def part(self, part_id: str) -> dict:
-        """Return the part record (stock, reorder flag, ...) from the API."""
-        # TODO: GET {base_url}/api/parts/{part_id}
-        raise NotImplementedError
+        """The part record (stock_qty, low_stock, ...)."""
+        return self._get(f"/api/parts/{part_id}")
