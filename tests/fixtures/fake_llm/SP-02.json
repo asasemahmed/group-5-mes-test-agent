@@ -1,0 +1,4 @@
+[
+  {"thought": "Open the inventory.", "action": "click", "element_name": "Inventory"},
+  {"action": "done", "verdict": "PASS", "summary": "SEN-015 shows a low-stock warning."}
+]

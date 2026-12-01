@@ -1,0 +1,9 @@
+[
+  {"thought": "Open the issue form.", "action": "click", "element_name": "Issue spare part"},
+  {"action": "select", "element_name": "Work order", "value": "WO-2026-0891 Conveyor Drive Overhaul"},
+  {"action": "select", "element_name": "Spare part", "value": "BRG-6205 Deep Groove Ball Bearing"},
+  {"action": "type", "element_name": "Quantity", "value": "3"},
+  {"action": "click", "element_name": "Issue part"},
+  {"action": "click", "element_name": "Go to inventory"},
+  {"action": "done", "verdict": "PASS", "summary": "The over-issue was rejected and the stock is still 2."}
+]

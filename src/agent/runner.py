@@ -1,22 +1,58 @@
-"""Run one agent scenario.
+"""Run one test, supervised, and print the result.
 
-Usage:  python -m src.agent.runner --scenario SP-01
+Usage:
+    python -m src.agent.runner --scenario SP-03 --approach agent_with_verification --defect on
+    python -m src.agent.runner --set dev --scenario DEV-02 --approach pure_agent --defect off
+    python -m src.agent.runner --scenario SP-03 --approach pure_agent --fake-llm tests/fixtures/fake_llm/SP-03.json
+
+The run folder is reports/adhoc/<run id>/ (run.json, trace.jsonl, usage.jsonl, screenshots).
 """
 
 import argparse
-from pathlib import Path
+import sys
+from datetime import datetime
 
-SCENARIOS_FILE = Path(__file__).resolve().parents[2] / "tests" / "agent_tests" / "test_scenarios.yaml"
+from src.config import ROOT
+from src.harness.spec import APPROACHES, RunSpec
+from src.harness.supervisor import supervise
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the LLM computer-use agent on one scenario.")
-    parser.add_argument("--scenario", required=True, help="Scenario ID, e.g. SP-01")
-    args = parser.parse_args()
-    print(f"Scenario {args.scenario} (from {SCENARIOS_FILE.name})")
-    # TODO: load the scenario, plan with Planner, run steps with Actuator, check with the oracle.
-    print("Agent loop not implemented yet.")
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m src.agent.runner", description="Run one test of the mini MES.")
+    parser.add_argument("--scenario", required=True, help="scenario id, e.g. SP-03 or DEV-02")
+    parser.add_argument("--approach", default="agent_with_verification", choices=APPROACHES)
+    parser.add_argument("--defect", default="off", choices=["on", "off"], help="switch the scenario's defect on")
+    parser.add_argument("--set", dest="scenario_set", default="scored", choices=["scored", "dev"])
+    parser.add_argument("--fake-llm", help="scripted replies instead of the real model (offline)")
+    parser.add_argument("--headed", action="store_true", help="show the browser window")
+    args = parser.parse_args(argv)
+
+    state = "defect" if args.defect == "on" else "clean"
+    run_id = f"{args.scenario}-{args.approach}-{state}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+    run_dir = ROOT / "reports" / "adhoc" / run_id
+    spec = RunSpec(run_id=run_id, scenario_id=args.scenario, approach=args.approach, defect_state=state,
+                   run_dir=str(run_dir), scenario_set=args.scenario_set, headless=not args.headed,
+                   fake_llm=args.fake_llm)
+    record = supervise(spec)
+
+    print(f"{args.scenario} · {args.approach} · {state}")
+    print(f"verdict: {record.verdict}" + (f" ({record.error_kind})" if record.error_kind else ""))
+    if record.claim:
+        print(f"claim:   {record.claim}")
+    if record.model_verdict and record.judge != "model":
+        print(f"model said: {record.model_verdict.get('verdict')} {record.model_verdict.get('claim') or ''}".rstrip())
+    phases = record.timing.get("phases", {})
+    usage = record.usage or {}
+    print(f"steps: {record.steps}   time: act {phases.get('act', 0):.1f} s, end to end {record.timing.get('end_to_end', 0):.1f} s")
+    if usage.get("calls"):
+        cost = usage.get("cost_usd")
+        print(f"model calls: {usage['calls']}   tokens in/out: {usage['tokens_in']}/{usage['tokens_out']}   "
+              f"cost: {'unknown' if cost is None else f'${cost:.5f}'}")
+    for note in record.notes[:3]:
+        print(f"note: {note.splitlines()[0][:200]}")
+    print(f"run folder: {run_dir}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

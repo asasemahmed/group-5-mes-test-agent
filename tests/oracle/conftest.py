@@ -5,7 +5,9 @@ from playwright.sync_api import sync_playwright
 from src.harness.mes_instance import MesInstance
 
 
-@pytest.fixture(scope="session")
+# One browser per test file: Playwright cannot run two sync sessions at once,
+# and a session-wide browser would block tests that start their own.
+@pytest.fixture(scope="module")
 def browser():
     with sync_playwright() as p:
         browser = p.chromium.launch()

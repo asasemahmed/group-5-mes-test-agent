@@ -26,6 +26,12 @@ class RunSpec:
     teardown_allowance_s: float = 15.0
     margin_s: float = 10.0
     headless: bool = True
+    # agent approaches only; None means: take it from the settings (src/config.py)
+    model: str | None = None
+    observation_mode: str | None = None
+    max_agent_retries: int | None = None    # pure_agent always uses 0
+    agent_max_steps: int | None = None
+    fake_llm: str | None = None             # path to a scripted reply file instead of the real model
     test_hooks: dict = field(default_factory=dict)   # only used by the harness tests
 
     def __post_init__(self):

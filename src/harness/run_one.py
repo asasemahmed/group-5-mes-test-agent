@@ -3,10 +3,13 @@
 Started by the supervisor only:  python -m src.harness.run_one <run_dir>
 
 1. startup   wait to be registered, build the database, start the mini MES and the browser
-2. act       the tester works (baseline script; agents follow in step 5.6)
+2. act       the tester works: the baseline script or the agent loop
 3. evidence  was the test actually carried out?
-4. judge     the approach's judge gives the verdict; run.json is written now
-5. facts     final-state facts for the record and for scoring (cannot change the verdict)
+4. judge     the approach's judge gives the verdict; run.json is written now. For
+             agent_with_verification the oracle is the judge: it collects the facts here
+             and they are written together with the verdict.
+5. facts     for the other approaches, final-state facts for the record and for scoring
+             (cannot change the verdict)
 6. teardown  stop browser and MES
 
 Deadlines: the tester gets RUN_TIMEOUT_S. Playwright waits are capped to the time left,
@@ -19,13 +22,14 @@ import os
 import sys
 import time
 import traceback
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.harness.evidence import EvidenceRecorder, check
 from src.harness.mes_instance import MesInstance
 from src.harness.proctree import identity
-from src.harness.records import PhaseTimer, RunRecord, utc_now
+from src.config import load_settings
+from src.harness.records import TRACE_FILE, USAGE_FILE, PhaseTimer, RunRecord, append_jsonl, summarise_ledger, utc_now
 from src.harness.spec import RunSpec
 from src.oracle.facts import collect
 from src.oracle.verdict import evaluate
@@ -42,6 +46,9 @@ class TesterOutcome:
     claim: dict | None = None
     error_kind: str | None = None  # when not finished: script, timeout, ...
     error: str = ""
+    model_verdict: dict | None = None  # agents: what the model said in its done action
+    steps: int = 0
+    counters: dict = field(default_factory=dict)
 
 
 def wait_for_registration(run_dir: Path) -> None:
@@ -67,7 +74,7 @@ def _hang_if(spec: RunSpec, phase: str) -> None:
         time.sleep(3600)
 
 
-def run_baseline(spec: RunSpec, scenario, page, base_url: str, recorder, deadline: float) -> TesterOutcome:
+def run_baseline(spec: RunSpec, scenario, page, base_url: str, recorder, deadline: float, run_dir: Path) -> TesterOutcome:
     from playwright.sync_api import Error as PlaywrightError
 
     from src.baseline import BusinessAssertion, scripts
@@ -90,7 +97,57 @@ def run_baseline(spec: RunSpec, scenario, page, base_url: str, recorder, deadlin
     return TesterOutcome(finished=True, verdict="PASS")
 
 
-TESTERS = {"playwright_baseline": run_baseline}
+def make_client(spec: RunSpec, run_dir: Path):
+    """The real model, or a scripted one for offline runs (--fake-llm)."""
+    ledger = run_dir / USAGE_FILE
+    if spec.fake_llm:
+        from src.llm.client import FakeChatClient
+        from src.llm.scripted import load_script
+
+        return FakeChatClient(load_script(spec.fake_llm), ledger_path=ledger)
+    from src.llm.client import ChatClient
+
+    settings = load_settings()
+    return ChatClient(settings.openrouter_api_key, spec.model or settings.llm_model, ledger_path=ledger,
+                      temperature=settings.llm_temperature, price_input_per_mtok=settings.llm_price_input_per_mtok,
+                      price_output_per_mtok=settings.llm_price_output_per_mtok)
+
+
+def agent_retries(spec: RunSpec) -> int:
+    if spec.approach == "pure_agent":
+        return 0
+    return spec.max_agent_retries if spec.max_agent_retries is not None else load_settings().max_agent_retries
+
+
+def run_agent_tester(spec: RunSpec, scenario, page, base_url: str, recorder, deadline: float, run_dir: Path) -> TesterOutcome:
+    from src.agent.actuator import Actuator
+    from src.agent.loop import run_agent
+    from src.agent.observer import Observer
+    from src.agent.planner import Planner
+
+    settings = load_settings()
+    mode = spec.observation_mode or settings.observation_mode
+    page.set_default_timeout(10_000)
+    _hang_if(spec, "act")
+    client = make_client(spec, run_dir)
+    try:
+        result = run_agent(scenario.public_text(), scenario.action.part_id, page, Planner(client),
+                           Observer(run_dir, mode=mode), Actuator(page), recorder, mode=mode,
+                           max_retries=agent_retries(spec), max_steps=spec.agent_max_steps or settings.agent_max_steps,
+                           deadline=deadline, on_attempt=lambda entry: append_jsonl(run_dir / TRACE_FILE, entry))
+    finally:
+        client.close()
+    counters = result.counters | client.counters.to_dict()
+    if result.status != "done":
+        return TesterOutcome(finished=False, error_kind=result.error_kind, error=result.error, steps=result.steps,
+                             counters=counters)
+    model = {"verdict": result.verdict, "claim": result.claim, "summary": result.summary}
+    return TesterOutcome(finished=True, verdict=result.verdict, claim=result.claim, model_verdict=model,
+                         steps=result.steps, counters=counters)
+
+
+TESTERS = {"playwright_baseline": run_baseline, "pure_agent": run_agent_tester, "agent_with_verification": run_agent_tester}
+JUDGES = {"playwright_baseline": "script", "pure_agent": "model", "agent_with_verification": "oracle"}
 
 
 def run(run_dir: Path) -> RunRecord:
@@ -131,12 +188,22 @@ def run(run_dir: Path) -> RunRecord:
         progress("act", act_deadline=time.time() + spec.tester_timeout_s)
         with timer.phase("act"):
             outcome = TESTERS[spec.approach](spec, scenario, page, mes.base_url, recorder,
-                                             time.monotonic() + spec.tester_timeout_s)
+                                             time.monotonic() + spec.tester_timeout_s, run_dir)
+        record.steps, record.counters, record.model_verdict = outcome.steps, outcome.counters, outcome.model_verdict
 
         with timer.phase("evidence"):
             evidence = check(scenario, spec.approach, recorder)
             record.evidence = evidence.to_dict() | recorder.to_dict()
 
+        def collect_facts():
+            facts = collect(scenario.action.part_id, mes.db_path, mes.base_url, browser,
+                            [s.fields for s in recorder.submissions])
+            record.facts, record.facts_status = facts.to_dict(), "collected" if facts.complete else "missing"
+            oracle = evaluate(facts, scenario)
+            record.oracle_verdict = oracle.to_dict()
+            return oracle
+
+        facts_done = False
         with timer.phase("judge"):
             if not outcome.finished:
                 record.verdict, record.error_kind = "AGENT_ERROR", outcome.error_kind
@@ -144,23 +211,25 @@ def run(run_dir: Path) -> RunRecord:
             elif not evidence.carried_out:
                 record.verdict, record.error_kind = "AGENT_ERROR", "not_carried_out"
                 record.notes.extend(evidence.reasons)
+            elif JUDGES[spec.approach] == "oracle":
+                oracle = collect_facts()  # judged once; these facts are stored with the verdict
+                facts_done = True
+                record.verdict, record.claim, record.judge = oracle.verdict, oracle.claim, "oracle"
             else:
-                record.verdict, record.claim, record.judge = outcome.verdict, outcome.claim, "script"
+                record.verdict, record.claim, record.judge = outcome.verdict, outcome.claim, JUDGES[spec.approach]
             record.status = record.verdict
-        progress("facts")  # the verdict is on disk before facts are collected
+        progress("facts")  # the verdict (and for the oracle judge, its facts) is on disk now
 
         with timer.phase("facts"):
-            try:
-                _hang_if(spec, "facts")
-                if _hook(spec, "facts_error"):
-                    raise RuntimeError("fact collection failed (test hook)")
-                facts = collect(scenario.action.part_id, mes.db_path, mes.base_url, browser,
-                                [s.fields for s in recorder.submissions])
-                record.facts, record.facts_status = facts.to_dict(), "collected" if facts.complete else "missing"
-                record.oracle_verdict = evaluate(facts, scenario).to_dict()  # auxiliary for the baseline
-            except Exception as error:  # noqa: BLE001 - facts can never change the verdict
-                record.facts_status = "missing"
-                record.notes.append(f"facts: {type(error).__name__}: {error}")
+            if not facts_done:  # auxiliary for the screen judges and for runs without a verdict
+                try:
+                    _hang_if(spec, "facts")
+                    if _hook(spec, "facts_error"):
+                        raise RuntimeError("fact collection failed (test hook)")
+                    collect_facts()
+                except Exception as error:  # noqa: BLE001 - facts can never change the verdict
+                    record.facts_status = "missing"
+                    record.notes.append(f"facts: {type(error).__name__}: {error}")
         progress("teardown")
     except Exception as error:  # noqa: BLE001 - e.g. the MES or the browser did not start
         if record.verdict is None:
@@ -177,6 +246,7 @@ def run(run_dir: Path) -> RunRecord:
                 except Exception:  # noqa: BLE001
                     pass
         record.progress["phase"] = "done"
+        record.usage = summarise_ledger(run_dir / USAGE_FILE).to_dict()
         record.timing = timer.to_dict()
         record.finished_at = utc_now()
         record.save(run_dir)
