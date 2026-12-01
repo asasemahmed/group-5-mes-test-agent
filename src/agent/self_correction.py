@@ -1,16 +1,18 @@
-"""Self-correction: retries a failed step a bounded number of times."""
+"""Self-correction policy (design section 6.4).
 
-import os
+An attempt is one model decision plus its execution. With max_retries = R a step gets
+one attempt plus at most R retries: 4 attempts for R = 3, exactly 1 for R = 0.
+Transport retries and JSON re-asks happen inside the model client and are counted
+separately; they are not step retries.
+"""
 
-MAX_RETRIES = int(os.getenv("MAX_AGENT_RETRIES", "3"))
+
+def attempts_allowed(max_retries: int) -> int:
+    if max_retries < 0:
+        raise ValueError("max_retries must be 0 or more")
+    return 1 + max_retries
 
 
-def with_retries(func, *args, retries: int = MAX_RETRIES):
-    """Call func, retrying on error up to `retries` times."""
-    last_error = None
-    for _ in range(retries):
-        try:
-            return func(*args)
-        except Exception as error:  # any step failure is retried
-            last_error = error
-    raise last_error
+def may_retry(attempt: int, max_retries: int) -> bool:
+    """After failed attempt number `attempt` (1-based), may the step be tried again?"""
+    return attempt < attempts_allowed(max_retries)
