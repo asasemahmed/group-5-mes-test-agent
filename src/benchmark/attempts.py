@@ -25,7 +25,10 @@ def end_attempt(scored_root: Path, folder: Path, outcome: str, started_runs: int
 
 
 def started_runs_in(folder: Path) -> int:
-    return sum(1 for p in Path(folder).iterdir() if p.is_dir() and (p / "worker.json").exists()) if Path(folder).is_dir() else 0
+    """Planned runs that were started at least once (a run set aside as .cancelled-N counts with its run id)."""
+    if not Path(folder).is_dir():
+        return 0
+    return len({p.name.split(".")[0] for p in Path(folder).iterdir() if p.is_dir() and (p / "worker.json").exists()})
 
 
 def summarise_attempts(scored_root: Path) -> dict:

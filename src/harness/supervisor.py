@@ -25,9 +25,11 @@ from pathlib import Path
 
 from src.config import ROOT
 from src.harness.proctree import identity, is_same_process, kill_tree
-from src.harness.records import STATUS_CANCELLED, RunRecord, utc_now, write_json_atomic
+from src.harness.records import (STATUS_CANCELLED, USAGE_FILE, RunRecord, summarise_ledger, utc_now,
+                                 write_json_atomic)
 from src.harness.run_one import WORKER_FILE
 from src.harness.spec import SPEC_FILE, RunSpec
+from src.scenarios import load_dev, load_scored
 
 ACT_GRACE_S = 5.0
 POLL_S = 0.2
@@ -39,7 +41,8 @@ def spawn_worker(spec: RunSpec, cwd: Path | None = None, env: dict | None = None
     cwd is the source tree the worker runs from (the benchmark passes its frozen copy);
     env is the worker's environment (default: this process's own).
     """
-    run_dir = Path(spec.run_dir)
+    run_dir = Path(spec.run_dir).resolve()  # the worker may run from another folder (cwd)
+    spec.run_dir = str(run_dir)
     spec.save()
     log = open(run_dir / "worker.log", "w", encoding="utf-8")
     # Own process group: Ctrl+C in a terminal reaches the runner only; the runner then stops
@@ -68,13 +71,33 @@ def _kill_children_of_record(record: RunRecord | None) -> None:
 
 
 def record_from_spec(spec: RunSpec) -> RunRecord:
+    """A record for a run whose worker never wrote one."""
+    defect_id = None
+    if spec.defect_state == "defect":
+        try:
+            scenarios = load_scored() if spec.scenario_set == "scored" else load_dev()
+            defect_id = scenarios[spec.scenario_id].defect_id
+        except Exception:  # noqa: BLE001 - an unknown scenario is the worker's error to report
+            pass
     return RunRecord(run_id=spec.run_id, experiment_id=spec.experiment_id, scenario_id=spec.scenario_id,
-                     approach=spec.approach, defect_state=spec.defect_state, repeat=spec.repeat)
+                     approach=spec.approach, defect_state=spec.defect_state, defect_id=defect_id, repeat=spec.repeat)
+
+
+def _fill_from_outside(record: RunRecord, run_dir: Path, ended_at: float) -> None:
+    """What the worker writes in its last save, for a worker that was stopped before it:
+    usage from the ledger (the calls were paid, whatever happened to the run) and the
+    end-to-end time up to the stop."""
+    record.usage = summarise_ledger(run_dir / USAGE_FILE).to_dict()
+    started_at = (record.progress or {}).get("startup_started_at")
+    if started_at:
+        record.timing = {**record.timing, "end_to_end": round(ended_at - started_at, 4)}
 
 
 def _finalise(spec: RunSpec, reason: str | None, killed_at: float | None) -> RunRecord:
     run_dir = Path(spec.run_dir)
     record = _load(run_dir) or record_from_spec(spec)
+    if record.progress.get("phase") != "done":  # the worker did not reach its own last save
+        _fill_from_outside(record, run_dir, killed_at or time.time())
     if record.terminal:
         if reason:
             record.notes.append(f"the worker was stopped after writing its verdict ({reason}); "
@@ -123,8 +146,14 @@ def supervise(spec: RunSpec, cwd: Path | None = None, env: dict | None = None,
             break
         time.sleep(POLL_S)
 
-    if reason is None and cancel is not None and cancel.is_set():
-        reason = "cancelled"  # the worker ended on its own while the stop was under way
+    if reason is None and cancel is not None:
+        # A worker that ended without a verdict may have been hit by the same stop that is on
+        # its way to us (console close, Ctrl+Break): give the stop a moment to arrive.
+        ended = _load(run_dir)
+        if not (ended and ended.terminal):
+            cancel.wait(1.0)
+        if cancel.is_set():
+            reason = "cancelled"
     killed_at = None
     if reason:
         killed_at = time.time()
@@ -154,13 +183,17 @@ def recover(folder: Path | str) -> dict[str, str]:
             record = record_from_spec(RunSpec.load(run_dir))
         if record is None:
             continue
+        results[run_dir.name] = record.status
+        if record.progress.get("phase") == "done" and (record.terminal or record.status == STATUS_CANCELLED):
+            continue  # settled earlier: nothing to change
+        _fill_from_outside(record, run_dir, time.time())
         if not record.terminal:
             record.status = STATUS_CANCELLED
             record.verdict = None
             record.notes.append("cancelled: the run was interrupted from outside")
             record.finished_at = utc_now()
-        elif record.progress.get("phase") not in (None, "done"):
-            record.notes.append(f"{record.progress['phase']} was cut short when the run was recovered")
+        else:
+            record.notes.append(f"{record.progress.get('phase', 'a later phase')} was cut short when the run was recovered")
             if record.facts is None:
                 record.facts_status = "cut_short"
         record.progress["phase"] = "done"

@@ -42,7 +42,9 @@ def claim_is_true(claim: dict, facts: Facts) -> bool:
     if part is None:
         return False
     low = part["stock_qty"] < part["reorder_level"]
-    badge = bool(facts.badge and facts.badge.get("badge_visible"))
+    # A warning claim can only be checked if the inventory page was read and showed the part's row.
+    badge_known = "page" not in facts.errors and bool(facts.badge) and bool(facts.badge.get("row_found"))
+    badge = badge_known and bool(facts.badge.get("badge_visible"))
     if name == "over_issue_accepted":
         return _over_issue_accepted(facts)
     if name == "negative_stock":
@@ -52,9 +54,9 @@ def claim_is_true(claim: dict, facts: Facts) -> bool:
     if name == "movement_log_wrong":
         return not inv5_movements_match_requests(facts, None).passed
     if name == "low_stock_warning_missing":
-        return low and not badge
+        return badge_known and low and not badge
     if name == "low_stock_warning_unexpected":
-        return badge and not low
+        return badge_known and badge and not low
     return False  # "other" is never confirmed automatically
 
 

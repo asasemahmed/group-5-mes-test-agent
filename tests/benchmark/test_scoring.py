@@ -81,3 +81,13 @@ def test_rejected_over_issue_is_not_an_accepted_over_issue():
     facts = Facts.from_dict(bearing_facts(2, accepted=0))
     assert not claim_is_true({"claim": "over_issue_accepted"}, facts)
     assert not claim_is_true({"claim": "wrong_balance", "observed_stock": 2}, facts)
+
+
+def test_a_warning_claim_that_could_not_be_checked_is_unconfirmed():
+    """Design 6.8: a claim that cannot be checked because facts are missing is an unconfirmed report."""
+    claim = {"claim": "low_stock_warning_missing"}
+    unread = sensor_facts(False) | {"badge": None, "errors": {"page": "TimeoutError: goto"}}
+    no_row = sensor_facts(False) | {"badge": {"row_found": False, "badge_visible": False}}
+    for facts in (unread, no_row):
+        assert classify(record("defect", "FAIL", claim, facts, "DEF-02")) == "unconfirmed"
+        assert not claim_is_true({"claim": "low_stock_warning_unexpected"}, Facts.from_dict(facts))

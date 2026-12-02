@@ -78,7 +78,7 @@ def test_not_completed_runs_are_timed_separately_and_censoring_is_counted():
     records[1] = rec("a1-clean-2", "clean", "AGENT_ERROR", act=180.0, censored=True)
     a = metrics.summarise(plan(repeats=2), records, [])["approaches"]["a1"]
     assert a["time_s"]["n"] == 2 and a["time_s"]["median"] == 10.5
-    assert a["time_not_completed_s"] == {"n": 1, "mean": 180.5, "stdev": 0.0, "median": 180.5, "censored": 1}
+    assert a["time_not_completed_s"] == {"n": 1, "mean": 180.5, "stdev": None, "median": 180.5, "censored": 1}  # one value: no spread
     assert a["TCR"] == 50.0
 
 
@@ -105,3 +105,20 @@ def test_records_of_another_experiment_are_ignored():
 
 def test_helpers_return_none_for_an_empty_denominator():
     assert metrics.false_positive_rate(0, 0) is None and metrics.defect_detection_recall(1, 2) == 50.0
+
+
+def test_an_approach_without_model_calls_has_no_cost_value():
+    records = full_run([CORRECT], [DETECTED])
+    for r in records:
+        r["usage"] = {"calls": 0, "cost_usd": 0.0, "budget_usd": 0.0, "tokens_in": 0, "tokens_out": 0}
+    a = metrics.summarise(plan(repeats=1), records, [])["approaches"]["a1"]
+    assert a["cost_usd"]["mean"] is None and a["cost_usd"]["total_known"] == 0
+
+
+def test_a_killed_run_with_its_ledger_usage_counts_in_cost_and_tokens():
+    """The supervisor fills usage from the ledger for a run it had to stop (see tests/harness)."""
+    records = full_run([CORRECT, "AGENT_ERROR"], [])
+    records[1]["usage"] = {"calls": 15, "cost_usd": None, "budget_usd": 0.02, "tokens_in": 9000, "tokens_out": 300}
+    a = metrics.summarise(plan(repeats=2, states=("clean",)), records, [])["approaches"]["a1"]
+    assert a["cost_usd"]["runs_with_unknown_cost"] == 1 and a["cost_usd"]["budget_total"] == pytest.approx(0.022)
+    assert a["tokens_per_run"]["mean"] == pytest.approx((110 + 9300) / 2)

@@ -30,3 +30,12 @@ def test_an_attempt_whose_runner_died_is_read_from_its_folder(tmp_path):
 
 def test_no_attempts_yet(tmp_path):
     assert summarise_attempts(tmp_path) == {"attempts": 0, "eligible": 0, "list": []}
+
+
+def test_a_run_that_was_started_twice_counts_once(tmp_path):
+    from src.benchmark.attempts import started_runs_in
+    for name in ("SP-01-pure_agent-clean-r1", "SP-01-pure_agent-clean-r1.cancelled-1", "SP-03-pure_agent-clean-r1"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "worker.json").write_text("{}")
+    (tmp_path / "snapshot").mkdir()
+    assert started_runs_in(tmp_path) == 2

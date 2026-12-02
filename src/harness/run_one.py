@@ -57,7 +57,9 @@ def wait_for_registration(run_dir: Path) -> None:
     path = run_dir / WORKER_FILE
     while time.monotonic() < deadline:
         try:
-            if json.loads(path.read_text(encoding="utf-8")).get("pid") == os.getpid():
+            # In a Windows virtual environment python.exe is a launcher: the supervisor knows
+            # the launcher's id, and this interpreter is its child.
+            if json.loads(path.read_text(encoding="utf-8")).get("pid") in (os.getpid(), os.getppid()):
                 return
         except (OSError, json.JSONDecodeError):
             pass
@@ -141,6 +143,9 @@ def run_agent_tester(spec: RunSpec, scenario, page, base_url: str, recorder, dea
     if result.status != "done":
         return TesterOutcome(finished=False, error_kind=result.error_kind, error=result.error, steps=result.steps,
                              counters=counters)
+    if time.monotonic() > deadline:  # the same rule as for the baseline: a late result does not count
+        return TesterOutcome(finished=False, error_kind="timeout", error="the tester exceeded its deadline",
+                             steps=result.steps, counters=counters)
     model = {"verdict": result.verdict, "claim": result.claim, "summary": result.summary}
     return TesterOutcome(finished=True, verdict=result.verdict, claim=result.claim, model_verdict=model,
                          steps=result.steps, counters=counters)
@@ -190,6 +195,8 @@ def run(run_dir: Path) -> RunRecord:
             outcome = TESTERS[spec.approach](spec, scenario, page, mes.base_url, recorder,
                                              time.monotonic() + spec.tester_timeout_s, run_dir)
         record.steps, record.counters, record.model_verdict = outcome.steps, outcome.counters, outcome.model_verdict
+        progress("judge")  # the act deadline no longer applies; the hard limit covers the rest
+        _hang_if(spec, "judge")
 
         with timer.phase("evidence"):
             evidence = check(scenario, spec.approach, recorder)

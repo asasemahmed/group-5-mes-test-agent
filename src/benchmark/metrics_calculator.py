@@ -38,7 +38,7 @@ def _stats(values: list[float]) -> dict:
     if not values:
         return {"n": 0, "mean": None, "stdev": None, "median": None}
     return {"n": len(values), "mean": round(statistics.fmean(values), 3),
-            "stdev": round(statistics.stdev(values), 3) if len(values) > 1 else 0.0,
+            "stdev": round(statistics.stdev(values), 3) if len(values) > 1 else None,
             "median": round(statistics.median(values), 3)}
 
 
@@ -63,6 +63,7 @@ def _summarise_approach(planned: list[dict], records: dict[str, dict], intervent
     not_completed = [r for r in terminal if classify(r) == NOT_COMPLETED]
 
     known_costs = [r["usage"]["cost_usd"] for r in terminal if (r.get("usage") or {}).get("cost_usd") is not None]
+    uses_model = any((r.get("usage") or {}).get("calls") for r in terminal)  # the baseline has no cost at all
     unknown_cost_runs = sum(1 for r in terminal if (r.get("usage") or {}).get("calls") and r["usage"].get("cost_usd") is None)
     tokens = [(r.get("usage") or {}).get("tokens_in", 0) + (r.get("usage") or {}).get("tokens_out", 0) for r in terminal]
 
@@ -78,7 +79,7 @@ def _summarise_approach(planned: list[dict], records: dict[str, dict], intervent
         "time_not_completed_s": {**_stats([published_duration(r) for r in not_completed]),
                                  "censored": sum(1 for r in not_completed if (r.get("timing") or {}).get("censored"))},
         "end_to_end_s": _stats([(r.get("timing") or {}).get("end_to_end", 0.0) for r in terminal]),
-        "cost_usd": {"mean": round(statistics.fmean(known_costs), 6) if known_costs else None,
+        "cost_usd": {"mean": round(statistics.fmean(known_costs), 6) if known_costs and uses_model else None,
                      "total_known": round(sum(known_costs), 6), "runs_with_unknown_cost": unknown_cost_runs,
                      "budget_total": round(sum((r.get("usage") or {}).get("budget_usd", 0.0) for r in terminal), 6)},
         "tokens_per_run": _stats([float(t) for t in tokens]) if any(tokens) else _stats([]),
