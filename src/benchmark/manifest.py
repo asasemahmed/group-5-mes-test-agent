@@ -37,6 +37,12 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def text_sha256(data: bytes) -> str:
+    """Hash of a text file's content, the same on every system: Git for Windows checks files
+    out with CRLF line ends by default, the repository and the tag hold LF."""
+    return sha256(data.replace(b"\r\n", b"\n"))
+
+
 def _is_generated(path: Path) -> bool:
     return any(part in GENERATED for part in path.parts)
 
@@ -57,7 +63,7 @@ def tree_hash(root: Path, files: list[Path] | None = None) -> str:
     digest = hashlib.sha256()
     for relative in input_files(root) if files is None else files:
         digest.update(relative.as_posix().encode() + b"\0")
-        digest.update(sha256((Path(root) / relative).read_bytes()).encode() + b"\n")
+        digest.update(text_sha256((Path(root) / relative).read_bytes()).encode() + b"\n")
     return digest.hexdigest()
 
 
@@ -65,7 +71,7 @@ def fake_hash(folder: Path | None) -> str | None:
     if folder is None:
         return None
     files = sorted(p for p in Path(folder).glob("*.json"))
-    return sha256(b"".join(p.name.encode() + b"\0" + p.read_bytes() for p in files))
+    return sha256(b"".join(p.name.encode() + b"\0" + p.read_bytes().replace(b"\r\n", b"\n") for p in files))
 
 
 def prompt_hash(root: Path) -> str:
@@ -76,7 +82,7 @@ def prompt_hash(root: Path) -> str:
 
 
 def observer_hash(root: Path) -> str:
-    return sha256((Path(root) / OBSERVER_FILE).read_bytes())
+    return text_sha256((Path(root) / OBSERVER_FILE).read_bytes())
 
 
 def make_snapshot(source_root: Path, folder: Path, fake_llm: Path | None) -> Path:
@@ -104,7 +110,7 @@ def git_info(root: Path) -> dict:
     matches = True
     for path in FROZEN_FILES:
         tagged = git("show", f"{AGENT_TAG}:{path}")
-        if tagged.returncode != 0 or sha256(tagged.stdout) != sha256((Path(root) / path).read_bytes()):
+        if tagged.returncode != 0 or text_sha256(tagged.stdout) != text_sha256((Path(root) / path).read_bytes()):
             matches = False
     return {"commit": commit.stdout.decode().strip() if commit.returncode == 0 else None,
             "clean": status.returncode == 0 and not status.stdout.strip(),

@@ -1,0 +1,8 @@
+# The same line ends on every system, so file hashes in the experiment manifest agree.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pptx binary
+*.docx binary

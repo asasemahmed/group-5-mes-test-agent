@@ -24,11 +24,13 @@ import secrets
 import signal
 import sys
 import threading
+import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+import psutil
 from dotenv import dotenv_values
 
 from src.benchmark import manifest as mf
@@ -38,10 +40,11 @@ from src.benchmark.lock import ExperimentLock, LockedError
 from src.benchmark.metrics_calculator import published_duration, summarise
 from src.benchmark.scoring import classify
 from src.config import ROOT, ConfigError, load_settings
-from src.harness.records import (STATUS_CANCELLED, USAGE_FILE, RunRecord, append_jsonl, read_json, read_jsonl,
+from src.harness.records import (STATUS_CANCELLED, USAGE_FILE, VERDICTS, RunRecord, append_jsonl, read_json, read_jsonl,
                                  summarise_ledger, utc_now, write_json_atomic)
 from src.harness.spec import APPROACHES, STATES, RunSpec
-from src.harness.supervisor import recover, supervise
+from src.harness.proctree import identity
+from src.harness.supervisor import record_from_spec, recover, supervise
 
 SCENARIOS = ("SP-01", "SP-02", "SP-03")
 AGENT_APPROACHES = ("pure_agent", "agent_with_verification")
@@ -76,6 +79,7 @@ class Options:
     spec_overrides: dict = field(default_factory=dict)   # tests only: allowances, timeouts
     run_overrides: dict = field(default_factory=dict)    # tests only: run_id -> RunSpec fields
     ignore_stop: bool = False                             # tests only: a runner that does not react to stop
+    started_at: float | None = None                       # when this start began; an older STOP file is stale
 
 
 def run_id_for(scenario: str, approach: str, state: str, repeat: int) -> str:
@@ -91,8 +95,11 @@ def default_folder(scored: bool) -> Path:
 
 
 def build_plan(opts: Options, settings) -> dict:
-    approaches = sorted(opts.approaches or APPROACHES)
-    scenarios = sorted(opts.scenarios or SCENARIOS)
+    approaches = sorted(set(opts.approaches or APPROACHES))
+    scenarios = sorted(set(opts.scenarios or SCENARIOS))
+    for name, value in (("repeats", opts.repeats), ("concurrency", opts.concurrency)):
+        if value is not None and value < 1:
+            raise Refused(f"{name} must be at least 1")
     unknown = sorted(set(approaches) - set(APPROACHES)) + sorted(set(scenarios) - set(SCENARIOS))
     if unknown:
         raise Refused(f"unknown approach or scenario: {', '.join(unknown)}")
@@ -112,9 +119,11 @@ def planned_runs(plan: dict, seed: int) -> list[dict]:
             for s, a, st, r in cells]
 
 
-def make_manifest(experiment_id: str, plan: dict, opts: Options, source_root: Path, git: dict) -> dict:
+def make_manifest(experiment_id: str, plan: dict, opts: Options, source_root: Path, git: dict,
+                  concurrency: int | None = None, max_cost_usd: float | None = None) -> dict:
     return {"experiment_id": experiment_id, "created_at": utc_now(), "mode": "fake" if opts.fake_llm else "live",
             "scored": opts.scored, "model": plan["model"], "temperature": plan["temperature"],
+            "concurrency": concurrency, "max_cost_usd": max_cost_usd,  # of the first start; they shape time and cost
             "observation_mode": plan["observation_mode"], "step_retries": plan["step_retries"],
             "prompt_hash": mf.prompt_hash(source_root), "observer_hash": mf.observer_hash(source_root),
             "inputs_hash": mf.tree_hash(source_root), "fake_hash": mf.fake_hash(opts.fake_llm),
@@ -138,6 +147,8 @@ def scored_refusals(opts: Options, folder: Path, plan: dict, git: dict) -> list[
     reasons = []
     if opts.fake_llm:
         reasons.append("a scored experiment cannot use the fake model")
+    if opts.spec_overrides or opts.run_overrides or opts.ignore_stop:
+        reasons.append("a scored experiment cannot use test hooks")
     if (folder / mf.MANIFEST_FILE).exists() or any(p.is_dir() and p.name != mf.SNAPSHOT_DIR for p in folder.iterdir()):
         reasons.append("the folder already has runs; a scored experiment starts in a new folder")
     if not git.get("clean"):
@@ -188,14 +199,14 @@ def _matches(record: RunRecord | None, cell: dict, experiment_id: str) -> bool:
             == (cell["scenario_id"], cell["approach"], cell["defect_state"], cell["repeat"]))
 
 
-def load_planned_records(folder: Path, manifest: dict) -> list[dict]:
+def load_planned_records(folder: Path, manifest: dict, only_terminal: bool = False) -> list[dict]:
     records = []
     for cell in manifest["planned_runs"]:
         try:
             record = RunRecord.load(folder / cell["run_id"])
         except (OSError, ValueError, TypeError):
             record = None
-        if record is not None and record.experiment_id == manifest["experiment_id"]:
+        if record is not None and record.experiment_id == manifest["experiment_id"] and (record.terminal or not only_terminal):
             records.append(record.to_dict())
     return records
 
@@ -245,7 +256,8 @@ def write_results(folder: Path, manifest: dict, records: list[dict]) -> None:
             usage = record.get("usage") or {}
             claim = record.get("claim") or {}
             writer.writerow(row | {
-                "status": record["status"], "class": classify(record), "claim": claim.get("claim", ""),
+                "status": record["status"], "class": classify(record) if record["status"] in VERDICTS else "",
+                "claim": claim.get("claim", ""),
                 "error_kind": record.get("error_kind") or "", "act_s": phases.get("act", ""),
                 "judge_s": phases.get("judge", ""), "published_s": round(published_duration(record), 4),
                 "end_to_end_s": (record.get("timing") or {}).get("end_to_end", ""),
@@ -260,11 +272,37 @@ def write_summary(folder: Path, manifest: dict, progress: dict) -> dict:
     interventions = read_jsonl(folder / INTERVENTIONS_FILE)
     summary = summarise(manifest, records, interventions)
     summary.update({"status": progress.get("status"), "mode": manifest["mode"], "scored": manifest.get("scored"),
-                    "cost": spent(folder), "written_at": utc_now()})
+                    "concurrency": manifest.get("concurrency"), "cost": spent(folder), "written_at": utc_now()})
     summary["eligibility"] = eligibility(manifest, progress, summary, interventions)
+    write_json_atomic(folder / SUMMARY_FILE, summary)  # first: a results.csv open elsewhere must not lose it
     write_results(folder, manifest, records)
-    write_json_atomic(folder / SUMMARY_FILE, summary)
     return summary
+
+
+def _log_attempt_end(folder: Path, summary: dict, status: str) -> None:
+    outcome = "eligible" if summary["eligibility"]["eligible"] else ("stopped" if str(status).startswith("stopped") else "failed")
+    end_attempt(folder.parent, folder, outcome, started_runs=started_runs_in(folder),
+                interventions=len(read_jsonl(folder / INTERVENTIONS_FILE)))
+
+
+def note_intervention(folder: Path, text: str, approach: str | None = None) -> None:
+    """Record a human intervention. If the experiment has already ended, its summary (eligibility)
+    and, for a scored attempt, its line in the attempts log are brought up to date."""
+    if approach is not None and approach not in APPROACHES:
+        raise Refused(f"unknown approach {approach!r}; use one of {', '.join(APPROACHES)}")
+    entry = {"time": utc_now(), "text": text} | ({"approach": approach} if approach else {})
+    append_jsonl(folder / INTERVENTIONS_FILE, entry)
+    if not ((folder / mf.MANIFEST_FILE).exists() and (folder / SUMMARY_FILE).exists()):
+        return
+    try:
+        with ExperimentLock(folder):
+            manifest = read_json(folder / mf.MANIFEST_FILE)
+            progress = read_json(folder / PROGRESS_FILE) if (folder / PROGRESS_FILE).exists() else {}
+            summary = write_summary(folder, manifest, progress)
+            if manifest.get("scored"):
+                _log_attempt_end(folder, summary, progress.get("status") or "")
+    except LockedError:
+        pass  # a runner is working on the folder: it counts the note when it writes its summary
 
 
 # ---- the run loop -----------------------------------------------------------------------
@@ -304,7 +342,9 @@ class _Run:
     def __init__(self, opts: Options, folder: Path, manifest: dict, snapshot: Path, env: dict, max_cost: float):
         self.opts, self.folder, self.manifest, self.snapshot, self.env = opts, folder, manifest, snapshot, env
         self.max_cost = max_cost
-        self.cancel = threading.Event()
+        # The signal handler's event is the cancel event itself: a supervisor whose worker was
+        # hit by the same signal sees the stop at once and records the run as cancelled.
+        self.cancel = opts.stop_event if opts.stop_event is not None and not opts.ignore_stop else threading.Event()
 
     def spec(self, cell: dict) -> RunSpec:
         plan = self.manifest["plan"]
@@ -321,13 +361,27 @@ class _Run:
         return RunSpec(**fields)
 
     def execute(self, cell: dict) -> RunRecord:
-        return supervise(self.spec(cell), cwd=self.snapshot, env=self.env, cancel=self.cancel)
+        spec = self.spec(cell)
+        try:
+            return supervise(spec, cwd=self.snapshot, env=self.env, cancel=self.cancel)
+        except Exception as error:
+            # The supervisor itself failed: stop what it left and still end with a record (design 6.2).
+            run_dir = Path(spec.run_dir)
+            recover(run_dir)
+            record = RunRecord.load(run_dir) or record_from_spec(spec)
+            if not record.terminal:
+                record.status = record.verdict = "AGENT_ERROR"
+                record.error_kind = "harness"
+            record.notes.append(f"the supervisor failed: {type(error).__name__}: {error}")
+            record.progress["phase"] = "done"
+            record.finished_at = record.finished_at or utc_now()
+            record.save(run_dir)
+            raise
 
     def stop_requested(self) -> bool:
         if self.opts.ignore_stop:
             return False
-        external = self.opts.stop_event is not None and self.opts.stop_event.is_set()
-        return external or (self.folder / STOP_FILE).exists()
+        return self.cancel.is_set() or (self.folder / STOP_FILE).exists()
 
     def loop(self, todo: list[dict], progress: dict, concurrency: int) -> str:
         pending = list(todo)
@@ -340,9 +394,9 @@ class _Run:
 
         with ThreadPoolExecutor(max_workers=concurrency) as pool:
             while pending or running:
-                if status is None and self.stop_requested():
-                    status = "stopped"
-                    self.cancel.set()  # in-flight workers are killed and their runs cancelled
+                if status != "stopped" and self.stop_requested():
+                    status = "stopped"  # also after a cost stop, whose in-flight runs would go on
+                    self.cancel.set()   # in-flight workers are killed and their runs cancelled
                 while status is None and pending and len(running) < concurrency:
                     if spent(self.folder)["budget_usd"] >= self.max_cost:
                         status = "stopped_cost"  # in-flight runs finish; no new run starts
@@ -366,11 +420,13 @@ class _Run:
 def run_benchmark(opts: Options, settings=None, source_root: Path = ROOT, git: dict | None = None) -> dict:
     """Run (or resume) one experiment. Returns the summary. Raises Refused before any run starts."""
     source_root = Path(source_root)
+    started_at = opts.started_at if opts.started_at is not None else time.time()
     try:
         settings = settings or load_settings(env_file=source_root / ".env")
     except ConfigError as error:
         raise Refused(str(error)) from None
-    folder = Path(opts.output_dir) if opts.output_dir else default_folder(opts.scored)
+    # Absolute: the workers run from the frozen copy, not from this process's folder.
+    folder = (Path(opts.output_dir) if opts.output_dir else default_folder(opts.scored)).resolve()
     git = git if git is not None else mf.git_info(source_root)
 
     try:
@@ -396,8 +452,19 @@ def run_benchmark(opts: Options, settings=None, source_root: Path = ROOT, git: d
             raise Refused("; ".join(reasons))
 
         experiment_id = saved["experiment_id"] if saved else f"{folder.name}-{secrets.token_hex(3)}"
-        manifest = make_manifest(experiment_id, plan, opts, source_root, git)
+        concurrency = opts.concurrency or settings.benchmark_concurrency
+        max_cost = opts.max_cost_usd if opts.max_cost_usd is not None else settings.benchmark_max_cost_usd
+        manifest = make_manifest(experiment_id, plan, opts, source_root, git, concurrency, max_cost)
         snapshot = folder / mf.SNAPSHOT_DIR
+
+        def announce(status: str) -> dict:
+            """progress.json says who is working on the folder, from before the manifest exists."""
+            progress = read_json(folder / PROGRESS_FILE) if (folder / PROGRESS_FILE).exists() else {}
+            progress.update({"experiment_id": experiment_id, "status": status, "planned": len(manifest["planned_runs"]),
+                             "runner": identity(os.getpid()), "concurrency": concurrency, "max_cost_usd": max_cost})
+            write_json_atomic(folder / PROGRESS_FILE, progress)
+            return progress
+
         if saved:
             diff = mf.differences(saved, manifest)
             if "mode" in diff:
@@ -407,15 +474,19 @@ def run_benchmark(opts: Options, settings=None, source_root: Path = ROOT, git: d
             if not snapshot.is_dir() or mf.tree_hash(snapshot) != saved["inputs_hash"]:
                 raise Refused("cannot resume: the frozen copy of the inputs is missing or was changed")
             manifest = saved
+            announce("starting")
         else:
+            announce("starting")
             write_json_atomic(folder / mf.MANIFEST_FILE, manifest)
             mf.make_snapshot(source_root, folder, opts.fake_llm)
             if mf.tree_hash(snapshot) != manifest["inputs_hash"]:
+                announce("failed")
                 raise Refused("a file changed while the inputs were being copied; start again in a new folder")
 
-        (folder / STOP_FILE).unlink(missing_ok=True)
-        progress = read_json(folder / PROGRESS_FILE) if (folder / PROGRESS_FILE).exists() else {}
-        progress.update({"experiment_id": experiment_id, "status": "running", "planned": len(manifest["planned_runs"])})
+        stop_file = folder / STOP_FILE
+        if stop_file.exists() and stop_file.stat().st_mtime < started_at:
+            stop_file.unlink(missing_ok=True)  # left by an earlier stop; one written since this start counts
+        progress = announce("running")
         progress.setdefault("starts", []).append(utc_now())
         progress.setdefault("stops", [])
         if opts.scored:
@@ -424,9 +495,12 @@ def run_benchmark(opts: Options, settings=None, source_root: Path = ROOT, git: d
         status = "failed"
         try:
             todo = _todo(folder, manifest, progress)
-            run = _Run(opts, folder, manifest, snapshot, worker_env(mode, plan, source_root),
-                       opts.max_cost_usd if opts.max_cost_usd is not None else settings.benchmark_max_cost_usd)
-            status = run.loop(todo, progress, opts.concurrency or settings.benchmark_concurrency)
+            run = _Run(opts, folder, manifest, snapshot, worker_env(mode, plan, source_root), max_cost)
+            status = run.loop(todo, progress, concurrency)
+            if status == "stopped":
+                stop_file.unlink(missing_ok=True)  # honoured
+            elif status == "complete" and len(load_planned_records(folder, manifest, only_terminal=True)) < len(manifest["planned_runs"]):
+                status = "failed"  # a run ended without a record: this is not a complete experiment
         finally:
             if status in ("stopped", "stopped_cost", "failed"):
                 progress["stops"].append({"at": utc_now(), "reason": status})
@@ -434,10 +508,7 @@ def run_benchmark(opts: Options, settings=None, source_root: Path = ROOT, git: d
             write_json_atomic(folder / PROGRESS_FILE, progress)
             summary = write_summary(folder, manifest, progress)
             if opts.scored:
-                outcome = "eligible" if summary["eligibility"]["eligible"] else (
-                    "stopped" if status.startswith("stopped") else "failed")
-                end_attempt(folder.parent, folder, outcome, started_runs=started_runs_in(folder),
-                            interventions=len(read_jsonl(folder / INTERVENTIONS_FILE)))
+                _log_attempt_end(folder, summary, status)
         summary["folder"] = str(folder)
         return summary
     finally:
@@ -475,10 +546,11 @@ def main(argv: list[str] | None = None) -> int:
             (args.output_dir / STOP_FILE).write_text(utc_now(), encoding="utf-8")
             print(f"stop requested for {args.output_dir}")
         else:
-            entry = {"time": utc_now(), "text": args.note_intervention}
-            if args.approach:
-                entry["approach"] = args.approach
-            append_jsonl(args.output_dir / INTERVENTIONS_FILE, entry)
+            try:
+                note_intervention(args.output_dir.resolve(), args.note_intervention, args.approach)
+            except Refused as error:
+                print(f"refused: {error}", file=sys.stderr)
+                return EXIT_REFUSED
             print("intervention noted")
         return EXIT_DONE
 
@@ -490,6 +562,7 @@ def main(argv: list[str] | None = None) -> int:
     opts = Options(output_dir=args.output_dir, approaches=_csv_list(args.approaches), scenarios=_csv_list(args.scenarios),
                    repeats=args.repeats, concurrency=args.concurrency,
                    fake_llm=args.fake_llm.resolve() if args.fake_llm else None, scored=args.scored, stop_event=stop_event,
+                   started_at=psutil.Process().create_time(),  # a STOP written since this process began counts
                    spec_overrides=hooks.get("spec", {}), ignore_stop=bool(hooks.get("ignore_stop")))
     try:
         summary = run_benchmark(opts)
