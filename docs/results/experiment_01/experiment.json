@@ -1,0 +1,693 @@
+{
+  "experiment_id": "20261202-144705-a0096a",
+  "created_at": "2026-12-02T13:47:05.098+00:00",
+  "mode": "live",
+  "scored": true,
+  "model": "z-ai/glm-5.3-flash",
+  "temperature": 0.0,
+  "concurrency": 3,
+  "max_cost_usd": 5.0,
+  "observation_mode": "image",
+  "step_retries": {
+    "agent_with_verification": 3,
+    "playwright_baseline": 0,
+    "pure_agent": 0
+  },
+  "prompt_hash": "6a7580083ebce37b8b302e09c344c77a67e1f55d655b57f7804953bda47d2338",
+  "observer_hash": "5c609ae2c885a635bf9126bf006f11ee451976aaa9f7ba8a96d26bb66559e045",
+  "inputs_hash": "b5e8ee9a508e974b534d722872e640166248a42705f436ea0f50b25f7bfa87c8",
+  "fake_hash": null,
+  "git": {
+    "commit": "b43c1feb55f8359330744af9bc5ef8a41c889798",
+    "clean": true,
+    "agent_matches_tag": true,
+    "tag": "agent-v1"
+  },
+  "limits": {
+    "agent_max_steps": 20,
+    "run_timeout_s": 180
+  },
+  "seed": 20261127,
+  "plan": {
+    "model": "z-ai/glm-5.3-flash",
+    "observation_mode": "image",
+    "temperature": 0.0,
+    "approaches": [
+      "agent_with_verification",
+      "playwright_baseline",
+      "pure_agent"
+    ],
+    "scenarios": [
+      "SP-01",
+      "SP-02",
+      "SP-03"
+    ],
+    "states": [
+      "clean",
+      "defect"
+    ],
+    "repeats": 5,
+    "step_retries": {
+      "agent_with_verification": 3,
+      "playwright_baseline": 0,
+      "pure_agent": 0
+    },
+    "limits": {
+      "agent_max_steps": 20,
+      "run_timeout_s": 180
+    }
+  },
+  "scored_mismatches": [],
+  "planned_runs": [
+    {
+      "run_id": "SP-01-pure_agent-clean-r4",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-clean-r4",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-03-pure_agent-defect-r1",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-02-pure_agent-defect-r4",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-01-pure_agent-clean-r5",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-clean-r3",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-defect-r3",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-defect-r1",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-clean-r4",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-03-pure_agent-defect-r2",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-clean-r4",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-clean-r3",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-clean-r5",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-clean-r5",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-clean-r4",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-defect-r5",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-defect-r4",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-01-pure_agent-defect-r1",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-clean-r5",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-clean-r2",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-03-pure_agent-clean-r3",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-defect-r3",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-clean-r2",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-clean-r2",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-clean-r3",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-02-pure_agent-clean-r1",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-defect-r4",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-03-pure_agent-clean-r4",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-defect-r3",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-clean-r1",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-01-pure_agent-clean-r2",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-02-pure_agent-defect-r5",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-defect-r1",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-clean-r2",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-02-pure_agent-clean-r3",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-02-pure_agent-clean-r5",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-defect-r2",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-defect-r5",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-01-pure_agent-defect-r3",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-01-pure_agent-defect-r4",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-02-pure_agent-clean-r2",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-defect-r3",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-03-pure_agent-clean-r5",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-defect-r4",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-clean-r1",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-defect-r5",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-defect-r4",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-defect-r2",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-02-pure_agent-clean-r4",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-02-playwright_baseline-defect-r1",
+      "scenario_id": "SP-02",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-defect-r3",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-defect-r5",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-clean-r3",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-defect-r2",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-clean-r5",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-clean-r1",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-clean-r3",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-02-pure_agent-defect-r2",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-defect-r1",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-03-pure_agent-clean-r2",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-03-pure_agent-clean-r1",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-clean-r3",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-03-pure_agent-defect-r3",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-03-pure_agent-defect-r4",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-01-pure_agent-clean-r1",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-defect-r1",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-01-pure_agent-defect-r2",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-defect-r3",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-defect-r2",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-clean-r4",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-defect-r5",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-01-pure_agent-clean-r3",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "clean",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-defect-r1",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-defect-r2",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-02-pure_agent-defect-r3",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 3
+    },
+    {
+      "run_id": "SP-03-pure_agent-defect-r5",
+      "scenario_id": "SP-03",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-defect-r5",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-clean-r1",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-clean-r2",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-clean-r5",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-clean-r1",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-clean-r1",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-defect-r2",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-clean-r2",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 2
+    },
+    {
+      "run_id": "SP-02-agent_with_verification-defect-r4",
+      "scenario_id": "SP-02",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-01-pure_agent-defect-r5",
+      "scenario_id": "SP-01",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 5
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-defect-r4",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-01-playwright_baseline-clean-r4",
+      "scenario_id": "SP-01",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 4
+    },
+    {
+      "run_id": "SP-02-pure_agent-defect-r1",
+      "scenario_id": "SP-02",
+      "approach": "pure_agent",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-01-agent_with_verification-clean-r5",
+      "scenario_id": "SP-01",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 5
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "experiment_id": "20261202-144705-a0096a",
+  "partial": false,
+  "planned": 90,
+  "pending": 0,
+  "terminal": 90,
+  "cancelled": 0,
+  "approaches": {
+    "pure_agent": {
+      "planned": 30,
+      "planned_clean": 15,
+      "planned_defect": 15,
+      "terminal": 30,
+      "cancelled": 0,
+      "pending": 0,
+      "classes": {
+        "detected": 12,
+        "unconfirmed": 0,
+        "missed": 1,
+        "false_alarm": 0,
+        "correct_pass": 15,
+        "not_completed": 2
+      },
+      "TCR": 93.33,
+      "DDR": 80.0,
+      "DRP": 100.0,
+      "FPR": 0.0,
+      "time_s": {
+        "n": 28,
+        "mean": 9.35,
+        "stdev": 4.67,
+        "median": 9.624
+      },
+      "time_not_completed_s": {
+        "n": 2,
+        "mean": 12.276,
+        "stdev": 6.744,
+        "median": 12.276,
+        "censored": 0
+      },
+      "end_to_end_s": {
+        "n": 30,
+        "mean": 10.405,
+        "stdev": 4.755,
+        "median": 10.448
+      },
+      "cost_usd": {
+        "mean": 0.001233,
+        "total_known": 0.036981,
+        "runs_with_unknown_cost": 0,
+        "budget_total": 0.036981
+      },
+      "tokens_per_run": {
+        "n": 30,
+        "mean": 13584.7,
+        "stdev": 5894.681,
+        "median": 17227.0
+      },
+      "interventions": 0
+    },
+    "playwright_baseline": {
+      "planned": 30,
+      "planned_clean": 15,
+      "planned_defect": 15,
+      "terminal": 30,
+      "cancelled": 0,
+      "pending": 0,
+      "classes": {
+        "detected": 15,
+        "unconfirmed": 0,
+        "missed": 0,
+        "false_alarm": 0,
+        "correct_pass": 15,
+        "not_completed": 0
+      },
+      "TCR": 100.0,
+      "DDR": 100.0,
+      "DRP": 100.0,
+      "FPR": 0.0,
+      "time_s": {
+        "n": 30,
+        "mean": 0.224,
+        "stdev": 0.076,
+        "median": 0.269
+      },
+      "time_not_completed_s": {
+        "n": 0,
+        "mean": null,
+        "stdev": null,
+        "median": null,
+        "censored": 0
+      },
+      "end_to_end_s": {
+        "n": 30,
+        "mean": 1.064,
+        "stdev": 0.175,
+        "median": 1.089
+      },
+      "cost_usd": {
+        "mean": null,
+        "total_known": 0.0,
+        "runs_with_unknown_cost": 0,
+        "budget_total": 0.0
+      },
+      "tokens_per_run": {
+        "n": 0,
+        "mean": null,
+        "stdev": null,
+        "median": null
+      },
+      "interventions": 0
+    },
+    "agent_with_verification": {
+      "planned": 30,
+      "planned_clean": 15,
+      "planned_defect": 15,
+      "terminal": 30,
+      "cancelled": 0,
+      "pending": 0,
+      "classes": {
+        "detected": 14,
+        "unconfirmed": 0,
+        "missed": 0,
+        "false_alarm": 0,
+        "correct_pass": 15,
+        "not_completed": 1
+      },
+      "TCR": 96.67,
+      "DDR": 93.33,
+      "DRP": 100.0,
+      "FPR": 0.0,
+      "time_s": {
+        "n": 29,
+        "mean": 10.49,
+        "stdev": 4.652,
+        "median": 10.193
+      },
+      "time_not_completed_s": {
+        "n": 1,
+        "mean": 20.43,
+        "stdev": null,
+        "median": 20.43,
+        "censored": 0
+      },
+      "end_to_end_s": {
+        "n": 30,
+        "mean": 11.55,
+        "stdev": 4.933,
+        "median": 10.915
+      },
+      "cost_usd": {
+        "mean": 0.001431,
+        "total_known": 0.042919,
+        "runs_with_unknown_cost": 0,
+        "budget_total": 0.042919
+      },
+      "tokens_per_run": {
+        "n": 30,
+        "mean": 14374.7,
+        "stdev": 6337.88,
+        "median": 17319.0
+      },
+      "interventions": 0
+    }
+  },
+  "interventions": {
+    "total": 0,
+    "unattributed": 0
+  },
+  "status": "complete",
+  "mode": "live",
+  "scored": true,
+  "concurrency": 3,
+  "cost": {
+    "known_usd": 0.079901,
+    "estimated_usd": 0.0,
+    "calls": 338,
+    "unknown_calls": 0,
+    "tokens_in": 786096,
+    "tokens_out": 52686,
+    "budget_usd": 0.079901
+  },
+  "written_at": "2026-12-02T13:51:13.769+00:00",
+  "eligibility": {
+    "eligible": true,
+    "reasons": []
+  }
+}
