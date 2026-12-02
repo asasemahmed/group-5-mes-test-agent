@@ -446,6 +446,13 @@ python -m src.benchmark.runner --output-dir <folder> --note-intervention "restar
 Running the same command again on a stopped folder resumes it. Each experiment folder holds
 `experiment.json` (manifest), `progress.json`, `results.csv` and `summary.json`.
 
+The local dashboard does the same from the browser: start a single run or a benchmark, watch
+the agent's latest screenshot and steps, stop a job, and read the metrics of each experiment.
+
+```bash
+python -m src.dashboard          # http://127.0.0.1:8000, reachable from this computer only
+```
+
 ---
 
 ## 12. Deliverables & Milestones

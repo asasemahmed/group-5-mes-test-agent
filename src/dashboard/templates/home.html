@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Test bench</h1>
+{% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+
+{% if job and job.running %}
+<section class="panel running">
+  <div>
+    <strong>{{ 'Single run' if job.kind == 'run' else 'Benchmark' }} in progress</strong>
+    <span class="muted">{{ job.path }} · since {{ job.started_at[11:19] }} UTC</span>
+  </div>
+  <div class="actions">
+    <a class="button" href="{{ job.page }}">Watch</a>
+    <form method="post" action="/jobs/stop">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button class="button danger" type="submit">Stop</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+<div class="columns">
+  <section class="panel">
+    <h2>Single run</h2>
+    <form method="post" action="/jobs/run" class="form">
+      <input type="hidden" name="token" value="{{ token }}">
+      <label>Scenario
+        <select name="scenario">
+          <optgroup label="Scored">{% for s in scored_ids %}<option>{{ s }}</option>{% endfor %}</optgroup>
+          <optgroup label="Development">{% for s in dev_ids %}<option>{{ s }}</option>{% endfor %}</optgroup>
+        </select>
+      </label>
+      <label>Approach
+        <select name="approach">
+          {% for a in approaches %}<option value="{{ a }}" {% if a == 'agent_with_verification' %}selected{% endif %}>{{ approach_names[a] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="defect" value="on"> Defect on</label>
+      <label class="check"><input type="checkbox" name="fake" value="on" checked> Scripted replies (offline, no cost)</label>
+      <button class="button" type="submit" {% if job and job.running %}disabled{% endif %}>Start run</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Benchmark</h2>
+    <form method="post" action="/jobs/benchmark" class="form">
+      <input type="hidden" name="token" value="{{ token }}">
+      <fieldset>
+        <legend>Mode</legend>
+        <label class="check"><input type="radio" name="mode" value="fake" checked> Offline, scripted replies</label>
+        <label class="check"><input type="radio" name="mode" value="live"> Live model (costs money)</label>
+        <label class="check"><input type="radio" name="mode" value="scored"> Scored experiment (90 runs, fixed settings)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Approaches <span class="muted">(none ticked = all)</span></legend>
+        {% for a in approaches %}<label class="check"><input type="checkbox" name="approaches" value="{{ a }}"> {{ approach_names[a] }}</label>{% endfor %}
+      </fieldset>
+      <fieldset>
+        <legend>Scenarios <span class="muted">(none ticked = all)</span></legend>
+        <div class="inline">{% for s in scored_ids %}<label class="check"><input type="checkbox" name="scenarios" value="{{ s }}"> {{ s }}</label>{% endfor %}</div>
+      </fieldset>
+      <div class="inline">
+        <label>Repeats <input type="number" name="repeats" value="1" min="1" max="20"></label>
+        <label>Parallel runs <input type="number" name="concurrency" value="3" min="1" max="6"></label>
+      </div>
+      <button class="button" type="submit" {% if job and job.running %}disabled{% endif %}>Start benchmark</button>
+    </form>
+  </section>
+</div>
+
+<h2>Experiments</h2>
+{% if experiments %}
+<table>
+  <thead><tr><th>Folder</th><th>Mode</th><th>Runs</th><th>Status</th><th>Eligible</th></tr></thead>
+  <tbody>
+  {% for e in experiments %}
+    <tr>
+      <td><a href="/experiments/{{ e.path }}">{{ e.path }}</a></td>
+      <td>{{ e.mode }}</td>
+      <td>{{ e.terminal if e.terminal is not none else '–' }} / {{ e.planned }}</td>
+      <td>{{ e.status or '–' }}</td>
+      <td>{{ 'yes' if e.eligible else 'no' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No experiments yet.</p>{% endif %}
+
+<h2>Single runs</h2>
+{% if runs %}
+<table>
+  <thead><tr><th>Run</th><th>Approach</th><th>State</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for r in runs %}
+    <tr>
+      <td><a href="/runs/{{ r.path }}">{{ r.run_id }}</a></td>
+      <td>{{ approach_names.get(r.approach, r.approach) }}</td>
+      <td>{{ r.defect_state }}</td>
+      <td><span class="status s-{{ r.status }}">{{ r.status }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No single runs yet.</p>{% endif %}
+{% endblock %}

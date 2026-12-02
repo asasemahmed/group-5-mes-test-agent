@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} · MES test bench</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="/">MES test bench</a>
+    {% if job %}
+      <a class="job {{ 'job-on' if job.running else '' }}" href="{{ job.page }}">
+        {% if job.running %}<span class="dot"></span>{{ 'Single run' if job.kind == 'run' else 'Benchmark' }} running
+        {% else %}Last job: {{ job.kind }}, {{ 'stopped' if job.stopped else 'ended' }}{% endif %}
+      </a>
+    {% endif %}
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>

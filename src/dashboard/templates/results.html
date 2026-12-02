@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ experiment.experiment_id if experiment else path }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/">Test bench</a> / experiment</p>
+{% set s = experiment.summary if experiment else none %}
+<div id="experiment" data-path="{{ path }}" data-status="{{ experiment.status if experiment else 'starting' }}">
+  <h1>{{ experiment.experiment_id if experiment else 'Starting…' }}</h1>
+  {% if experiment %}
+  <p class="lead">{% if experiment.mode == 'fake' %}offline, scripted replies{% else %}live · model {{ experiment.model }}{% endif %}{% if experiment.scored %} · scored{% endif %} · {{ path }}</p>
+
+  <section class="panel progress">
+    <div class="progress-head">
+      <span id="exp-status" class="status s-{{ experiment.status }}">{{ experiment.status }}</span>
+      <span><strong id="exp-terminal">{{ experiment.terminal }}</strong> of <span id="exp-planned">{{ experiment.planned }}</span> runs terminal · <span id="exp-pending">{{ experiment.pending }}</span> pending</span>
+    </div>
+    <div class="meter"><span id="exp-meter" style="width: {{ (100 * experiment.terminal / experiment.planned) | round(1) if experiment.planned else 0 }}%"></span></div>
+    {% if experiment.active and job and job.running %}
+    <form method="post" action="/jobs/stop" class="stop-form">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button class="button danger" type="submit">Stop benchmark</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if s %}
+  <section class="panel eligibility {{ 'ok' if s.eligibility.eligible else 'no' }}">
+    <strong id="eligibility">{{ 'Eligible for publication' if s.eligibility.eligible else 'Not eligible for publication' }}</strong>
+    {% if s.eligibility.reasons %}<ul>{% for r in s.eligibility.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+    {% if s.partial %}<p class="muted">Partial: {{ s.pending }} planned runs are pending, {{ s.cancelled }} cancelled.</p>{% endif %}
+  </section>
+
+  <h2>Metrics</h2>
+  <table class="metrics">
+    <thead><tr><th>Approach</th><th>Runs</th><th>TCR</th><th>DDR</th><th>DRP</th><th>FPR</th><th>Time mean</th><th>Time median</th><th>Cost / run</th><th>Interventions</th></tr></thead>
+    <tbody>
+    {% for name in approach_names if name in s.approaches %}{% set a = s.approaches[name] %}
+      <tr data-approach="{{ name }}">
+        <th scope="row">{{ approach_names.get(name, name) }}</th>
+        <td>{{ a.terminal }} / {{ a.planned }}</td>
+        <td>{{ a.TCR | pct }}</td><td>{{ a.DDR | pct }}</td><td>{{ a.DRP | pct }}</td><td>{{ a.FPR | pct }}</td>
+        <td>{{ a.time_s.mean | secs }}</td><td>{{ a.time_s.median | secs }}</td>
+        <td>{% if name == 'playwright_baseline' %}–{% else %}{{ a.cost_usd.mean | usd if a.cost_usd and a.cost_usd.mean is not none else 'n/a' }}{% endif %}</td>
+        <td>{{ a.interventions }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">TCR: runs with a verdict. DDR: defects detected. DRP: FAIL reports that were right. FPR: false alarms on clean runs. Time: act plus judge, over completed runs.</p>
+
+  <h2>Outcomes</h2>
+  <table>
+    <thead><tr><th>Approach</th>{% for c in class_names.values() %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for name in approach_names if name in s.approaches %}{% set a = s.approaches[name] %}
+      <tr><th scope="row">{{ approach_names.get(name, name) }}</th>{% for c in class_names %}<td>{{ a.classes[c] }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Total cost: {{ s.cost.known_usd | usd }} known{% if s.cost.estimated_usd %}, {{ s.cost.estimated_usd | usd }} estimated{% endif %} · {{ s.cost.calls }} model calls · tokens {{ s.cost.tokens_in }} in / {{ s.cost.tokens_out }} out.</p>
+  {% elif experiment %}
+  <p class="muted">The results appear when the benchmark ends or is stopped.</p>
+  {% endif %}
+
+  {% if experiment and experiment.rows %}
+  <h2>Runs</h2>
+  <table class="runs">
+    <thead><tr><th>Run</th><th>Status</th><th>Outcome</th><th>Claim</th><th>Time</th></tr></thead>
+    <tbody>
+    {% for r in experiment.rows %}
+      <tr>
+        <td>{% if r.status != 'pending' %}<a href="/runs/{{ path }}/{{ r.run_id }}">{{ r.run_id }}</a>{% else %}{{ r.run_id }}{% endif %}</td>
+        <td><span class="status s-{{ r.status }}">{{ r.status }}</span></td>
+        <td>{{ class_names.get(r['class'], r['class'] or '') }}</td>
+        <td>{{ r.claim }}</td>
+        <td>{{ r.published_s | secs if r.published_s else '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

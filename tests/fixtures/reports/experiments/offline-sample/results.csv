@@ -1,0 +1,5 @@
+run_id,approach,scenario_id,defect_state,repeat,status,class,claim,error_kind,act_s,judge_s,published_s,end_to_end_s,censored,cost_usd,budget_usd,tokens_in,tokens_out,calls
+SP-03-agent_with_verification-clean-r1,agent_with_verification,SP-03,clean,1,PASS,correct_pass,,,0.9203,0.0645,0.9848,1.6914,False,0.0,0.0,0,0,7
+SP-03-agent_with_verification-defect-r1,agent_with_verification,SP-03,defect,1,FAIL,detected,wrong_balance,,0.9804,0.0605,1.0409,2.9251,False,0.0,0.0,0,0,7
+SP-03-playwright_baseline-clean-r1,playwright_baseline,SP-03,clean,1,PASS,correct_pass,,,0.3905,0.0,0.3905,2.3145,False,0.0,0.0,0,0,0
+SP-03-playwright_baseline-defect-r1,playwright_baseline,SP-03,defect,1,FAIL,detected,wrong_balance,,0.3905,0.0,0.3905,2.3184,False,0.0,0.0,0,0,0

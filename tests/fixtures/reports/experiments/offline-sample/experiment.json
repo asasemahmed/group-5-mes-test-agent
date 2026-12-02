@@ -1,0 +1,89 @@
+{
+  "experiment_id": "offline-sample-8c5e10",
+  "created_at": "2026-12-02T07:56:37.918+00:00",
+  "mode": "fake",
+  "scored": false,
+  "model": "z-ai/glm-5.3-flash",
+  "temperature": 0.0,
+  "observation_mode": "image",
+  "step_retries": {
+    "agent_with_verification": 3,
+    "playwright_baseline": 0
+  },
+  "prompt_hash": "6a7580083ebce37b8b302e09c344c77a67e1f55d655b57f7804953bda47d2338",
+  "observer_hash": "5c609ae2c885a635bf9126bf006f11ee451976aaa9f7ba8a96d26bb66559e045",
+  "inputs_hash": "cfe7ed24a92ff4bf96e1673d5477843c12644c32db088522ab22c5996f805fca",
+  "fake_hash": "1433896a9619745a4b748a95858640f3907e8b0b900f334e62ac4c097e2b4382",
+  "git": {
+    "commit": "0766ad31c3ee0f486328c4fdbcf6b9cc6ee307b3",
+    "clean": false,
+    "agent_matches_tag": true,
+    "tag": "agent-v1"
+  },
+  "limits": {
+    "agent_max_steps": 20,
+    "run_timeout_s": 180
+  },
+  "seed": 20261127,
+  "plan": {
+    "model": "z-ai/glm-5.3-flash",
+    "observation_mode": "image",
+    "temperature": 0.0,
+    "approaches": [
+      "agent_with_verification",
+      "playwright_baseline"
+    ],
+    "scenarios": [
+      "SP-03"
+    ],
+    "states": [
+      "clean",
+      "defect"
+    ],
+    "repeats": 1,
+    "step_retries": {
+      "agent_with_verification": 3,
+      "playwright_baseline": 0
+    },
+    "limits": {
+      "agent_max_steps": 20,
+      "run_timeout_s": 180
+    }
+  },
+  "scored_mismatches": [
+    "approaches: ['agent_with_verification', 'playwright_baseline'] instead of ['agent_with_verification', 'playwright_baseline', 'pure_agent']",
+    "scenarios: ['SP-03'] instead of ['SP-01', 'SP-02', 'SP-03']",
+    "repeats: 1 instead of 5",
+    "step_retries: {'agent_with_verification': 3, 'playwright_baseline': 0} instead of {'playwright_baseline': 0, 'pure_agent': 0, 'agent_with_verification': 3}"
+  ],
+  "planned_runs": [
+    {
+      "run_id": "SP-03-playwright_baseline-defect-r1",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-defect-r1",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "defect",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-03-playwright_baseline-clean-r1",
+      "scenario_id": "SP-03",
+      "approach": "playwright_baseline",
+      "defect_state": "clean",
+      "repeat": 1
+    },
+    {
+      "run_id": "SP-03-agent_with_verification-clean-r1",
+      "scenario_id": "SP-03",
+      "approach": "agent_with_verification",
+      "defect_state": "clean",
+      "repeat": 1
+    }
+  ]
+}

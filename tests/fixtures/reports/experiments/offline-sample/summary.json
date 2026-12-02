@@ -1,0 +1,140 @@
+{
+  "experiment_id": "offline-sample-8c5e10",
+  "partial": false,
+  "planned": 4,
+  "pending": 0,
+  "terminal": 4,
+  "cancelled": 0,
+  "approaches": {
+    "playwright_baseline": {
+      "planned": 2,
+      "planned_clean": 1,
+      "planned_defect": 1,
+      "terminal": 2,
+      "cancelled": 0,
+      "pending": 0,
+      "classes": {
+        "detected": 1,
+        "unconfirmed": 0,
+        "missed": 0,
+        "false_alarm": 0,
+        "correct_pass": 1,
+        "not_completed": 0
+      },
+      "TCR": 100.0,
+      "DDR": 100.0,
+      "DRP": 100.0,
+      "FPR": 0.0,
+      "time_s": {
+        "n": 2,
+        "mean": 0.391,
+        "stdev": 0.0,
+        "median": 0.391
+      },
+      "time_not_completed_s": {
+        "n": 0,
+        "mean": null,
+        "stdev": null,
+        "median": null,
+        "censored": 0
+      },
+      "end_to_end_s": {
+        "n": 2,
+        "mean": 2.316,
+        "stdev": 0.003,
+        "median": 2.316
+      },
+      "cost_usd": {
+        "mean": 0.0,
+        "total_known": 0.0,
+        "runs_with_unknown_cost": 0,
+        "budget_total": 0.0
+      },
+      "tokens_per_run": {
+        "n": 0,
+        "mean": null,
+        "stdev": null,
+        "median": null
+      },
+      "interventions": 0
+    },
+    "agent_with_verification": {
+      "planned": 2,
+      "planned_clean": 1,
+      "planned_defect": 1,
+      "terminal": 2,
+      "cancelled": 0,
+      "pending": 0,
+      "classes": {
+        "detected": 1,
+        "unconfirmed": 0,
+        "missed": 0,
+        "false_alarm": 0,
+        "correct_pass": 1,
+        "not_completed": 0
+      },
+      "TCR": 100.0,
+      "DDR": 100.0,
+      "DRP": 100.0,
+      "FPR": 0.0,
+      "time_s": {
+        "n": 2,
+        "mean": 1.013,
+        "stdev": 0.04,
+        "median": 1.013
+      },
+      "time_not_completed_s": {
+        "n": 0,
+        "mean": null,
+        "stdev": null,
+        "median": null,
+        "censored": 0
+      },
+      "end_to_end_s": {
+        "n": 2,
+        "mean": 2.308,
+        "stdev": 0.872,
+        "median": 2.308
+      },
+      "cost_usd": {
+        "mean": 0.0,
+        "total_known": 0.0,
+        "runs_with_unknown_cost": 0,
+        "budget_total": 0.0
+      },
+      "tokens_per_run": {
+        "n": 0,
+        "mean": null,
+        "stdev": null,
+        "median": null
+      },
+      "interventions": 0
+    }
+  },
+  "interventions": {
+    "total": 0,
+    "unattributed": 0
+  },
+  "status": "complete",
+  "mode": "fake",
+  "scored": false,
+  "cost": {
+    "known_usd": 0.0,
+    "estimated_usd": 0.0,
+    "calls": 14,
+    "unknown_calls": 0,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "budget_usd": 0.0
+  },
+  "written_at": "2026-12-02T07:56:42.249+00:00",
+  "eligibility": {
+    "eligible": false,
+    "reasons": [
+      "offline run with the fake model",
+      "not started with --scored",
+      "the worktree was not clean",
+      "the plan differs from data/scored_experiment.yaml"
+    ]
+  }
+}

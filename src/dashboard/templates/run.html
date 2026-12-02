@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ run.run_id if run else path }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/">Test bench</a> / run</p>
+<div id="run" data-path="{{ path }}">
+  <h1 id="run-title">{% if run %}{{ run.scenario_id }} · {{ approach_names.get(run.approach, run.approach) }} · {{ run.defect_state }}{% else %}Starting…{% endif %}</h1>
+
+  <dl class="facts">
+    {% set shown = (run.status if run.status and run.status != 'running' else run.phase) if run else 'starting' %}
+    <div><dt>Status</dt><dd><span id="status" class="status s-{{ shown }}">{{ shown }}</span></dd></div>
+    <div><dt>Verdict</dt><dd id="verdict">{{ run.verdict if run and run.verdict else '–' }}</dd></div>
+    <div><dt>Claim</dt><dd id="claim">{{ run.claim.claim if run and run.claim else '–' }}</dd></div>
+    <div><dt>Judge</dt><dd>{{ run.judge if run and run.judge else '–' }}</dd></div>
+    <div><dt>Step attempts</dt><dd id="attempts">{{ run.attempts if run else 0 }}</dd></div>
+  </dl>
+
+  {% if job and job.running and job.path == path %}
+  <form method="post" action="/jobs/stop" class="stop-form">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button class="button danger" type="submit">Stop this run</button>
+  </form>
+  {% endif %}
+
+  <div class="run-grid">
+    <figure class="shot">
+      <img id="shot" alt="Latest screenshot" src="{{ run.screenshot_url if run and run.screenshot_url else '' }}" {% if not (run and run.screenshot_url) %}hidden{% endif %}>
+      <figcaption id="shot-caption" class="muted">{{ run.latest_screenshot if run and run.latest_screenshot else 'No screenshot yet (the baseline takes none).' }}</figcaption>
+    </figure>
+    <section>
+      <h2>Steps</h2>
+      <table class="steps">
+        <thead><tr><th>#</th><th>Thought</th><th>Action</th><th>Result</th></tr></thead>
+        <tbody id="steps">
+        {% for t in (run.trace if run else []) %}
+          <tr><td>{{ t.step }}{% if t.attempt and t.attempt > 1 %}.{{ t.attempt }}{% endif %}</td><td>{{ t.thought or '' }}</td><td><code>{{ t.action or '' }}</code></td><td>{{ t.result or t.outcome or '' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  {% if run and run.model_verdict and run.judge != 'model' %}
+  <h2>What the model said</h2>
+  <p>{{ run.model_verdict.verdict }}{% if run.model_verdict.claim %} · {{ run.model_verdict.claim.claim }}{% endif %} — {{ run.model_verdict.summary or '' }}</p>
+  {% endif %}
+
+  {% if run and run.oracle_verdict %}
+  <h2>{{ 'Oracle' if run.judge == 'oracle' else 'Oracle check (used for scoring, not as this approach’s verdict)' }}</h2>
+  <p>{{ run.oracle_verdict.verdict }}{% if run.oracle_verdict.reason %} · {{ run.oracle_verdict.reason }}{% endif %}</p>
+  {% endif %}
+
+  {% if run and run.finished %}
+  <h2>Time and cost</h2>
+  <dl class="facts">
+    <div><dt>Act</dt><dd>{{ run.timing.phases.act | secs if run.timing.phases else 'n/a' }}</dd></div>
+    <div><dt>End to end</dt><dd>{{ run.timing.end_to_end | secs }}</dd></div>
+    <div><dt>Model calls</dt><dd>{{ run.usage.calls or 0 }}</dd></div>
+    <div><dt>Cost</dt><dd>{{ run.usage.cost_usd | usd if run.usage.calls else '–' }}</dd></div>
+  </dl>
+  {% endif %}
+
+  {% if run and run.notes %}
+  <h2>Notes</h2>
+  <ul class="notes">{% for n in run.notes %}<li>{{ n.splitlines()[0] }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endblock %}

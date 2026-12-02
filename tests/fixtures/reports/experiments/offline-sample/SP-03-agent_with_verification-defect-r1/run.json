@@ -1,0 +1,260 @@
+{
+  "run_id": "SP-03-agent_with_verification-defect-r1",
+  "experiment_id": "offline-sample-8c5e10",
+  "scenario_id": "SP-03",
+  "approach": "agent_with_verification",
+  "defect_state": "defect",
+  "defect_id": "DEF-03",
+  "repeat": 1,
+  "status": "FAIL",
+  "verdict": "FAIL",
+  "judge": "oracle",
+  "error_kind": null,
+  "claim": {
+    "claim": "wrong_balance",
+    "observed_stock": 6
+  },
+  "model_verdict": {
+    "verdict": "PASS",
+    "claim": null,
+    "summary": "BELT-010 went from 10 to 8."
+  },
+  "oracle_verdict": {
+    "verdict": "FAIL",
+    "claim": {
+      "claim": "wrong_balance",
+      "observed_stock": 6
+    },
+    "reason": "INV-2: BELT-010 is 6, rules give 8; EXP-stock: BELT-010 stock is 6, expected 8",
+    "checks": [
+      {
+        "id": "INV-1",
+        "passed": true,
+        "detail": "",
+        "claim": null
+      },
+      {
+        "id": "INV-2",
+        "passed": false,
+        "detail": "BELT-010 is 6, rules give 8",
+        "claim": {
+          "claim": "wrong_balance",
+          "observed_stock": 6
+        }
+      },
+      {
+        "id": "INV-3",
+        "passed": true,
+        "detail": "",
+        "claim": null
+      },
+      {
+        "id": "INV-4a",
+        "passed": true,
+        "detail": "",
+        "claim": null
+      },
+      {
+        "id": "INV-4b",
+        "passed": true,
+        "detail": "",
+        "claim": null
+      },
+      {
+        "id": "INV-5",
+        "passed": true,
+        "detail": "",
+        "claim": null
+      },
+      {
+        "id": "INV-6",
+        "passed": true,
+        "detail": "",
+        "claim": null
+      },
+      {
+        "id": "EXP-accepted",
+        "passed": true,
+        "detail": "",
+        "claim": null
+      },
+      {
+        "id": "EXP-stock",
+        "passed": false,
+        "detail": "BELT-010 stock is 6, expected 8",
+        "claim": {
+          "claim": "wrong_balance",
+          "observed_stock": 6
+        }
+      }
+    ],
+    "failed": [
+      "INV-2",
+      "EXP-stock"
+    ]
+  },
+  "evidence": {
+    "carried_out": true,
+    "reasons": [],
+    "submissions": [
+      {
+        "time": 291911.939870375,
+        "fields": {
+          "work_order_id": "WO-2026-0903",
+          "part_id": "BELT-010",
+          "qty": "2"
+        }
+      }
+    ],
+    "saw_part": true,
+    "looked_after_submit": true,
+    "required_look_after_submit": false,
+    "sightings": [
+      {
+        "time": 291912.36539275,
+        "part_id": "BELT-010",
+        "source": "agent-image",
+        "kind": "row",
+        "stock_text": "6",
+        "status_text": "OK"
+      }
+    ]
+  },
+  "facts": {
+    "part_id": "BELT-010",
+    "parts": [
+      {
+        "part_id": "BELT-010",
+        "initial_stock": 10,
+        "stock_qty": 6,
+        "reorder_level": 3
+      },
+      {
+        "part_id": "BRG-6205",
+        "initial_stock": 2,
+        "stock_qty": 2,
+        "reorder_level": 5
+      },
+      {
+        "part_id": "FIL-020",
+        "initial_stock": 12,
+        "stock_qty": 12,
+        "reorder_level": 5
+      },
+      {
+        "part_id": "MOT-001",
+        "initial_stock": 4,
+        "stock_qty": 4,
+        "reorder_level": 2
+      },
+      {
+        "part_id": "SEN-015",
+        "initial_stock": 3,
+        "stock_qty": 3,
+        "reorder_level": 4
+      },
+      {
+        "part_id": "VLV-030",
+        "initial_stock": 1,
+        "stock_qty": 1,
+        "reorder_level": 3
+      }
+    ],
+    "issue_requests": [
+      {
+        "id": 1,
+        "part_id": "BELT-010",
+        "work_order_id": "WO-2026-0903",
+        "qty": 2,
+        "accepted": 1
+      }
+    ],
+    "movements": [
+      {
+        "id": 1,
+        "request_id": 1,
+        "part_id": "BELT-010",
+        "work_order_id": "WO-2026-0903",
+        "qty": 2,
+        "movement_type": "ISSUE"
+      }
+    ],
+    "api_part": {
+      "part_id": "BELT-010",
+      "part_name": "Conveyor Timing Belt Neoprene",
+      "initial_stock": 10,
+      "stock_qty": 6,
+      "reorder_level": 3,
+      "unit": "Pieces",
+      "bin_location": "WH-A-02-5",
+      "unit_cost_usd": 32.0,
+      "category": "Transmission",
+      "low_stock": false
+    },
+    "badge": {
+      "row_found": true,
+      "badge_visible": false
+    },
+    "submissions": [
+      {
+        "work_order_id": "WO-2026-0903",
+        "part_id": "BELT-010",
+        "qty": "2"
+      }
+    ],
+    "errors": {}
+  },
+  "facts_status": "collected",
+  "timing": {
+    "phases": {
+      "startup": 1.6692,
+      "act": 0.9804,
+      "evidence": 0.0,
+      "judge": 0.0605,
+      "facts": 0.0,
+      "teardown": 0.2121
+    },
+    "milestones": {
+      "worker_start": 0.0005,
+      "mes_ready": 0.3268,
+      "browser_ready": 1.4146,
+      "first_page": 1.6697
+    },
+    "end_to_end": 2.9251
+  },
+  "steps": 7,
+  "counters": {
+    "attempts": 7,
+    "step_retries": 0,
+    "submission_guard": 0,
+    "model_calls": 7,
+    "transport_retries": 0,
+    "json_reasks": 0
+  },
+  "usage": {
+    "calls": 7,
+    "known_cost_usd": 0.0,
+    "unknown_calls": 0,
+    "unknown_estimate_usd": 0.0,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "budget_usd": 0.0,
+    "cost_usd": 0.0
+  },
+  "notes": [],
+  "progress": {
+    "phase": "done",
+    "startup_started_at": 1796198198.0367,
+    "mes": {
+      "pid": 57051,
+      "create_time": 1796198198.040808
+    },
+    "act_started_at": 1796198199.706377,
+    "act_deadline": 1796198379.706374,
+    "facts_started_at": 1796198200.748064,
+    "teardown_started_at": 1796198200.748899
+  },
+  "os": "Darwin 27.2.0",
+  "started_at": "2026-12-02T07:56:38.036+00:00",
+  "finished_at": "2026-12-02T07:56:40.961+00:00"
+}
