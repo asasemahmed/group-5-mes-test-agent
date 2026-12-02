@@ -738,4 +738,4 @@ before that step counts as done.
 | Order of scoring tests | middle | Settled in 5.6: the agent run tests check verdicts and claims only; the classification as detected, correct pass and so on is tested together with the scorer in 6.1. | 6.1 |
 | Attempts log | middle | A scored attempt must be written to `attempts.jsonl` when it starts, and unfinished attempts reconciled from their folders before publication. | 6.1, 6.2 |
 | Time of a killed run | middle | Record side settled in 4.2: a run killed during the act phase gets its act time measured up to the kill and is marked `censored`. How the summary treats censored times is decided in 6.1. | 6.1 |
-| Observation mode after the trials | middle | If step 5.7 switches the mode, it must be written into `data/scored_experiment.yaml` before the tag `agent-v1`. | 5.7 |
+| Observation mode after the trials | middle | Settled in 5.7: the trials passed in image mode and nothing was changed, so `data/scored_experiment.yaml` already holds the frozen mode (`image`) at tag `agent-v1`. | done |

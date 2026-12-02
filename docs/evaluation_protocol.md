@@ -28,3 +28,30 @@ Paid probes, `python -m src.llm.smoke` on 2026-11-27 (saved in `reports/smoke/`)
 - The JSON response format was accepted in both probes.
 - OpenRouter returns the cost of each call in its usage data.
 - Decision: observation mode **image**. Written into `data/scored_experiment.yaml`.
+
+## Development trials (plan step 5.7)
+
+Run on 2026-12-01 with GLM-5.3 Flash in image mode, on the three development scenarios only
+(DEV-01..03). The scored scenarios SP-01..03 were not run with the real model.
+27 runs, run one at a time; total cost $0.0385.
+
+| Scenario | agent_with_verification, clean | agent_with_verification, bug on | pure_agent, bug on | Steps | Act time (median) | Cost per run |
+|---|---|---|---|---|---|---|
+| DEV-01 over-issue | 5/5 completed, all PASS | 2/2 FAIL | 2/2 FAIL | 7 | 11.3 s | $0.0019 |
+| DEV-02 low-stock check | 5/5 completed, all PASS | 2/2 FAIL | 2/2 FAIL | 2 | 3.3 s | $0.0006 |
+| DEV-03 issue balance | 5/5 completed, all PASS | 2/2 FAIL | 0/2 FAIL (both PASS) | 7 | 10.7 s | $0.0020 |
+
+- Exit check (at least 4 of 5 clean runs completed per scenario): met, 15 of 15.
+- No run needed a step retry, a transport retry or a JSON re-ask.
+- Finding: with DEF-03 on, the pure agent called the wrong balance correct in both runs. In one
+  run it saw 6 and wrote "6, which is 12 minus 3"; in the other it reported seeing 9 when the
+  page and the database showed 6. The oracle reported FAIL in both agent_with_verification runs.
+
+Decision (2026-12-01): the prompt and the observation format were not changed after the trials.
+The agent is frozen as tag `agent-v1`. Observation mode stays `image`, as in
+`data/scored_experiment.yaml`.
+
+| Frozen part | File | SHA-256 (first 16 hex digits) |
+|---|---|---|
+| System prompt | `src/agent/prompts.py` (`SYSTEM_PROMPT`) | `6a7580083ebce37b` |
+| Observer script | `src/agent/page_script.js` | `5c609ae2c885a635` |
