@@ -1,7 +1,9 @@
 """Stop, cancel and clean-up of a benchmark (plan step 6.3). Offline, on both systems."""
 
 import json
+import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -10,6 +12,7 @@ import time
 from pathlib import Path
 
 import psutil
+import pytest
 
 from src.benchmark.runner import PROGRESS_FILE, STOP_FILE, Options, run_benchmark
 from src.config import ROOT, load_settings
@@ -149,3 +152,21 @@ def test_a_runner_killed_from_outside_is_cleaned_up_by_the_next_start(tmp_path):
     assert (summary["status"], summary["terminal"]) == ("complete", 6)
     assert "the experiment was resumed" in summary["eligibility"]["reasons"]
     assert read_json(folder / PROGRESS_FILE)["status"] == "complete"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="process groups and SIGINT work differently on Windows")
+def test_ctrl_c_in_a_terminal_cancels_the_runs_instead_of_crashing_them(tmp_path):
+    folder = tmp_path / "exp"
+    hooks = json.dumps({"spec": HANG})
+    command = [sys.executable, "-m", "src.benchmark.runner", "--output-dir", str(folder), "--fake-llm", str(FAKE_FIXTURES),
+               "--approaches", "playwright_baseline", "--scenarios", "SP-03", "--repeats", "1", "--test-hooks", hooks]
+    runner = subprocess.Popen(command, cwd=ROOT, start_new_session=True,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    acting = wait_for_acting_workers(folder, 2)
+    processes, ports = processes_of(folder, acting)
+    os.killpg(runner.pid, signal.SIGINT)  # what Ctrl+C does: the whole foreground group gets it
+    assert runner.wait(timeout=60) == 1
+    assert_nothing_left(processes, ports)
+    for record in acting:
+        assert read_json(folder / record.run_id / RUN_FILE)["status"] == "cancelled"
+    assert read_json(folder / PROGRESS_FILE)["status"] == "stopped"

@@ -11,6 +11,7 @@ The run folder is reports/adhoc/<run id>/ (run.json, trace.jsonl, usage.jsonl, s
 import argparse
 import sys
 from datetime import datetime
+from pathlib import Path
 
 from src.config import ROOT
 from src.harness.spec import APPROACHES, RunSpec
@@ -25,11 +26,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--set", dest="scenario_set", default="scored", choices=["scored", "dev"])
     parser.add_argument("--fake-llm", help="scripted replies instead of the real model (offline)")
     parser.add_argument("--headed", action="store_true", help="show the browser window")
+    parser.add_argument("--run-dir", help="run folder (default: reports/adhoc/<run id>); its name is the run id")
     args = parser.parse_args(argv)
 
     state = "defect" if args.defect == "on" else "clean"
-    run_id = f"{args.scenario}-{args.approach}-{state}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
-    run_dir = ROOT / "reports" / "adhoc" / run_id
+    if args.run_dir:
+        run_dir = Path(args.run_dir).resolve()
+        run_id = run_dir.name
+    else:
+        run_id = f"{args.scenario}-{args.approach}-{state}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+        run_dir = ROOT / "reports" / "adhoc" / run_id
     spec = RunSpec(run_id=run_id, scenario_id=args.scenario, approach=args.approach, defect_state=state,
                    run_dir=str(run_dir), scenario_set=args.scenario_set, headless=not args.headed,
                    fake_llm=args.fake_llm)

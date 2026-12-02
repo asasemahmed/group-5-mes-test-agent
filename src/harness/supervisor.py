@@ -42,8 +42,12 @@ def spawn_worker(spec: RunSpec, cwd: Path | None = None, env: dict | None = None
     run_dir = Path(spec.run_dir)
     spec.save()
     log = open(run_dir / "worker.log", "w", encoding="utf-8")
+    # Own process group: Ctrl+C in a terminal reaches the runner only; the runner then stops
+    # its workers itself, so their runs are recorded as cancelled, not as crashed.
+    group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32"
+             else {"start_new_session": True})
     process = subprocess.Popen([sys.executable, "-m", "src.harness.run_one", str(run_dir)],
-                               cwd=cwd or ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+                               cwd=cwd or ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, **group)
     log.close()  # the child keeps its own handle
     write_json_atomic(run_dir / WORKER_FILE, identity(process.pid) | {"registered_at": utc_now()})
     return process
@@ -63,14 +67,14 @@ def _kill_children_of_record(record: RunRecord | None) -> None:
         kill_tree(mes["pid"])
 
 
-def _record_from_spec(spec: RunSpec) -> RunRecord:
+def record_from_spec(spec: RunSpec) -> RunRecord:
     return RunRecord(run_id=spec.run_id, experiment_id=spec.experiment_id, scenario_id=spec.scenario_id,
                      approach=spec.approach, defect_state=spec.defect_state, repeat=spec.repeat)
 
 
 def _finalise(spec: RunSpec, reason: str | None, killed_at: float | None) -> RunRecord:
     run_dir = Path(spec.run_dir)
-    record = _load(run_dir) or _record_from_spec(spec)
+    record = _load(run_dir) or record_from_spec(spec)
     if record.terminal:
         if reason:
             record.notes.append(f"the worker was stopped after writing its verdict ({reason}); "
@@ -119,6 +123,8 @@ def supervise(spec: RunSpec, cwd: Path | None = None, env: dict | None = None,
             break
         time.sleep(POLL_S)
 
+    if reason is None and cancel is not None and cancel.is_set():
+        reason = "cancelled"  # the worker ended on its own while the stop was under way
     killed_at = None
     if reason:
         killed_at = time.time()
@@ -145,7 +151,7 @@ def recover(folder: Path | str) -> dict[str, str]:
         _kill_children_of_record(record)
 
         if record is None and (run_dir / SPEC_FILE).exists():
-            record = _record_from_spec(RunSpec.load(run_dir))
+            record = record_from_spec(RunSpec.load(run_dir))
         if record is None:
             continue
         if not record.terminal:

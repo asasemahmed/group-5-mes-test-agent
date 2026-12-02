@@ -17,6 +17,7 @@ In-flight workers are killed with their mini MES and browser and their runs are 
 
 import argparse
 import csv
+import json
 import os
 import random
 import secrets
@@ -74,6 +75,7 @@ class Options:
     stop_event: threading.Event | None = None            # set by a signal handler or a caller
     spec_overrides: dict = field(default_factory=dict)   # tests only: allowances, timeouts
     run_overrides: dict = field(default_factory=dict)    # tests only: run_id -> RunSpec fields
+    ignore_stop: bool = False                             # tests only: a runner that does not react to stop
 
 
 def run_id_for(scenario: str, approach: str, state: str, repeat: int) -> str:
@@ -322,6 +324,8 @@ class _Run:
         return supervise(self.spec(cell), cwd=self.snapshot, env=self.env, cancel=self.cancel)
 
     def stop_requested(self) -> bool:
+        if self.opts.ignore_stop:
+            return False
         external = self.opts.stop_event is not None and self.opts.stop_event.is_set()
         return external or (self.folder / STOP_FILE).exists()
 
@@ -460,6 +464,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stop", action="store_true", help="ask the runner working on --output-dir to stop")
     parser.add_argument("--note-intervention", metavar="TEXT", help="record a human intervention and exit")
     parser.add_argument("--approach", help="with --note-intervention: the approach it concerns, if known")
+    parser.add_argument("--test-hooks", help=argparse.SUPPRESS)  # tests only: {"spec": {...}, "ignore_stop": true}
     args = parser.parse_args(argv)
 
     if args.stop or args.note_intervention:
@@ -481,9 +486,11 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: stop_event.set())
+    hooks = json.loads(args.test_hooks) if args.test_hooks else {}
     opts = Options(output_dir=args.output_dir, approaches=_csv_list(args.approaches), scenarios=_csv_list(args.scenarios),
                    repeats=args.repeats, concurrency=args.concurrency,
-                   fake_llm=args.fake_llm.resolve() if args.fake_llm else None, scored=args.scored, stop_event=stop_event)
+                   fake_llm=args.fake_llm.resolve() if args.fake_llm else None, scored=args.scored, stop_event=stop_event,
+                   spec_overrides=hooks.get("spec", {}), ignore_stop=bool(hooks.get("ignore_stop")))
     try:
         summary = run_benchmark(opts)
     except Refused as error:
