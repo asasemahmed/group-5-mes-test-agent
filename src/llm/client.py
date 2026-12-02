@@ -4,7 +4,9 @@
 - Every request sets max_tokens and asks for one JSON object.
 - Usage ledger: a "dispatch" line before each request (with an upper cost estimate)
   and a "response" line after it, so a run killed mid-call still counts the call.
-- Transport retries: network errors, HTTP 429 and 5xx are retried with backoff.
+- Transport retries: network errors, HTTP 429 and 5xx are retried with backoff. OpenRouter can
+  also deliver a provider's error with HTTP 200 (an "error" object, no choices); that and a
+  body that is not JSON are retried the same way, not passed on as the model's answer.
   A reply that is not a JSON object is re-asked once. Both are counted separately
   from the agent's own step retries.
 - FakeChatClient answers from a script and records every request, for offline tests.
@@ -171,10 +173,26 @@ class ChatClient(_JsonChat):
                 if self.ledger_path:
                     ledger_response(self.ledger_path, call_id, None, None, 0.0)
                 raise LLMError(f"the model request was refused: HTTP {response.status_code}: {response.text[:200]}")
-            data = response.json()
-            usage = data.get("usage") or {}
+            try:
+                data = response.json()
+            except ValueError:
+                data = None
+            if not isinstance(data, dict):
+                last_problem = "HTTP 200 with a body that is not JSON"
+                continue  # no response line: counts with its estimate, like a lost reply
             choices = data.get("choices") or []
-            text = ((choices[0].get("message") or {}).get("content") or "") if choices else ""
+            problem = data.get("error") or (choices[0].get("error") if choices and isinstance(choices[0], dict) else None)
+            if problem or not choices:
+                code = problem.get("code") if isinstance(problem, dict) else None
+                detail = str(problem.get("message", "") if isinstance(problem, dict) else problem or "no choices")[:200]
+                if isinstance(code, int) and 400 <= code < 500 and code not in (408, 429):
+                    if self.ledger_path:
+                        ledger_response(self.ledger_path, call_id, None, None, 0.0)
+                    raise LLMError(f"the model request was refused: provider error {code}: {detail}")
+                last_problem = f"provider error {code or ''}: {detail}".replace("  ", " ")
+                continue
+            usage = data.get("usage") or {}
+            text = (choices[0].get("message") or {}).get("content") or ""
             reply = ChatReply(text=text, tokens_in=usage.get("prompt_tokens"), tokens_out=usage.get("completion_tokens"),
                               cost_usd=self._cost(usage), latency_s=round(latency, 3))
             if self.ledger_path:

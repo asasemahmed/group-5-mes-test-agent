@@ -152,3 +152,33 @@ def test_fake_client_records_requests_and_writes_the_ledger(tmp_path):
     assert summarise_ledger(tmp_path / "usage.jsonl").known_cost_usd == pytest.approx(0.002)
     with pytest.raises(LLMError, match="no more scripted replies"):
         fake.chat("s", "third")
+
+
+# ---- provider errors that arrive with HTTP 200 -------------------------------------------------
+
+
+def test_a_provider_error_inside_http_200_is_retried_like_a_server_error(tmp_path):
+    waits = []
+    upstream = httpx.Response(200, json={"error": {"code": 502, "message": "upstream overloaded"}})
+    server = Server(upstream, upstream, ok('{"action": "back"}'))
+    chat = ChatClient(KEY, "m", ledger_path=tmp_path / "usage.jsonl", transport=httpx.MockTransport(server), sleep=waits.append)
+    answer, _ = chat.chat_json("s", "u")
+    assert answer == {"action": "back"}
+    assert waits == [1.0, 2.0] and chat.counters.to_dict() == {"model_calls": 3, "transport_retries": 2, "json_reasks": 0}
+    assert bodies(server)[2]["messages"][1]["content"] == "u"  # the same question, not a re-ask
+    assert summarise_ledger(tmp_path / "usage.jsonl").unknown_calls == 2  # counted with their estimates
+
+
+@pytest.mark.parametrize("broken", [httpx.Response(200, text="<html>bad gateway</html>"), httpx.Response(200, json={"choices": []}),
+                                    httpx.Response(200, json={"choices": [{"error": {"code": 429, "message": "busy"}}]})])
+def test_an_unusable_http_200_body_is_retried(tmp_path, broken):
+    server = Server(broken, ok('{"action": "back"}'))
+    chat = ChatClient(KEY, "m", transport=httpx.MockTransport(server), sleep=lambda s: None)
+    assert chat.chat_json("s", "u")[0] == {"action": "back"} and chat.counters.transport_retries == 1
+
+
+def test_a_provider_refusal_inside_http_200_is_not_retried(tmp_path):
+    server = Server(httpx.Response(200, json={"error": {"code": 402, "message": "insufficient credits"}}))
+    with pytest.raises(LLMError, match="provider error 402: insufficient credits"):
+        client(server, tmp_path).chat("s", "u")
+    assert len(server.requests) == 1

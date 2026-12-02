@@ -55,3 +55,17 @@ The agent is frozen as tag `agent-v1`. Observation mode stays `image`, as in
 |---|---|---|
 | System prompt | `src/agent/prompts.py` (`SYSTEM_PROMPT`) | `6a7580083ebce37b` |
 | Observer script | `src/agent/page_script.js` | `5c609ae2c885a635` |
+
+### Changes after the freeze (2026-12-02, before the scored experiment)
+
+A review of the agent, benchmark and dashboard code found defects in the harness around the
+agent. They were fixed before any scored run. The prompt and the observer script are unchanged
+(same hashes as above), so the tag `agent-v1` stays.
+
+- Model client: a provider error that OpenRouter delivers with HTTP 200, and a 200 body that is
+  not JSON, are now retried with backoff like HTTP 5xx. Before, such a reply was treated as the
+  model's answer and could end a run after one re-ask.
+- Deadline: the act deadline ends with the act phase, and a result that arrives after the
+  deadline does not count for an agent either (the baseline already had this rule).
+- Records: a run stopped from outside keeps the cost and tokens of its ledger.
+- Scoring: a low-stock-warning claim is only confirmed if the inventory page could be read.
