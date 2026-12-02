@@ -432,9 +432,19 @@ pytest tests/baseline_playwright/
 # 2. Run the Autonomous LLM Computer-Use Agent
 python -m src.agent.runner --scenario SP-01
 
-# 3. Run Complete Scientific Benchmark (All 3 Paradigms)
-python -m src.benchmark.runner --output-dir reports/experiment_01/
+# 3. Run the benchmark offline with scripted model replies (no cost)
+python -m src.benchmark.runner --output-dir reports/experiments/offline --fake-llm tests/fixtures/fake_llm
+
+# 4. Run the published experiment (90 runs, settings from data/scored_experiment.yaml)
+python -m src.benchmark.runner --scored
+
+# Stop a running benchmark, or record a human intervention
+python -m src.benchmark.runner --output-dir <folder> --stop
+python -m src.benchmark.runner --output-dir <folder> --note-intervention "restarted the browser"
 ```
+
+Running the same command again on a stopped folder resumes it. Each experiment folder holds
+`experiment.json` (manifest), `progress.json`, `results.csv` and `summary.json`.
 
 ---
 

@@ -41,7 +41,7 @@ def bench(folder, source, **options):
 
 
 def started(folder: Path) -> list[str]:
-    return sorted(p.name for p in folder.iterdir() if (p / "worker.json").exists())
+    return sorted(p.name for p in folder.iterdir() if (p / "worker.json").exists()) if folder.is_dir() else []
 
 
 @pytest.fixture(scope="module")
