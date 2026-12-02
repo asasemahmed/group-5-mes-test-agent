@@ -110,6 +110,32 @@ def test_the_stop_event_of_a_signal_handler_stops_the_benchmark(tmp_path):
     assert_nothing_left(processes, ports)
 
 
+def test_a_stop_that_cancels_the_last_runs_before_the_loop_looks_again_is_a_stop(tmp_path, monkeypatch):
+    """The stop event reaches the supervisors directly. If every run in flight is cancelled while
+    the loop still waits, the loop ends without having seen the request: still "stopped"."""
+    import src.benchmark.runner as runner
+    real_wait = runner.wait
+
+    def slow_wait(futures, timeout, return_when):
+        time.sleep(3)  # long enough for both cancellations to finish inside one wait
+        return real_wait(futures, timeout=timeout, return_when=return_when)
+
+    folder = tmp_path / "exp"
+    stop = threading.Event()
+    result = {}
+    thread = threading.Thread(target=lambda: result.update(bench(folder, repeats=1, concurrency=2,
+                                                                 spec_overrides=HANG, stop_event=stop)))
+    thread.start()
+    processes, ports = processes_of(folder, wait_for_acting_workers(folder, 2))
+    monkeypatch.setattr(runner, "wait", slow_wait)
+    time.sleep(0.6)  # the loop's current short wait ends; the next one is the slow one
+    stop.set()
+    thread.join(timeout=60)
+    assert result["status"] == "stopped" and result["cancelled"] == 2
+    assert read_json(folder / PROGRESS_FILE)["stops"][-1]["reason"] == "stopped"
+    assert_nothing_left(processes, ports)
+
+
 def test_a_worker_over_its_hard_limit_is_killed_and_recorded(tmp_path):
     folder = tmp_path / "exp"
     stuck = "SP-03-playwright_baseline-clean-r1"

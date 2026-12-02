@@ -497,10 +497,13 @@ def run_benchmark(opts: Options, settings=None, source_root: Path = ROOT, git: d
             todo = _todo(folder, manifest, progress)
             run = _Run(opts, folder, manifest, snapshot, worker_env(mode, plan, source_root), max_cost)
             status = run.loop(todo, progress, concurrency)
+            if status == "complete" and len(load_planned_records(folder, manifest, only_terminal=True)) < len(manifest["planned_runs"]):
+                # A run ended without a verdict. With a stop request it was cancelled: the stop
+                # event reaches the supervisors directly, so the last runs can be gone before
+                # the loop looks at the request again. Without one, a record is missing.
+                status = "stopped" if run.stop_requested() else "failed"
             if status == "stopped":
                 stop_file.unlink(missing_ok=True)  # honoured
-            elif status == "complete" and len(load_planned_records(folder, manifest, only_terminal=True)) < len(manifest["planned_runs"]):
-                status = "failed"  # a run ended without a record: this is not a complete experiment
         finally:
             if status in ("stopped", "stopped_cost", "failed"):
                 progress["stops"].append({"at": utc_now(), "reason": status})
