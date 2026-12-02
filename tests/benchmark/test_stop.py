@@ -53,10 +53,11 @@ def assert_nothing_left(processes: list[psutil.Process], ports: list[int]) -> No
     gone, alive = psutil.wait_procs(processes, timeout=10)
     assert not alive, [p.pid for p in alive]
     for port in ports:
+        # nothing listens on the port any more (binding is no test: the system may have
+        # handed the same number to an outgoing connection of a later run in the meantime)
         with socket.socket() as probe:
-            if sys.platform != "win32":  # like a server: ignore closed connections still in TIME_WAIT
-                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            probe.bind(("127.0.0.1", port))  # nothing listens on the port any more
+            probe.settimeout(2)
+            assert probe.connect_ex(("127.0.0.1", port)) != 0, f"something still listens on {port}"
 
 
 def test_stop_cancels_in_flight_runs_and_leaves_nothing(tmp_path):
