@@ -102,9 +102,9 @@ def make_client(spec: RunSpec, run_dir: Path):
     ledger = run_dir / USAGE_FILE
     if spec.fake_llm:
         from src.llm.client import FakeChatClient
-        from src.llm.scripted import load_script
+        from src.llm.scripted import load_script, script_cost
 
-        return FakeChatClient(load_script(spec.fake_llm), ledger_path=ledger)
+        return FakeChatClient(load_script(spec.fake_llm), ledger_path=ledger, cost_per_call=script_cost(spec.fake_llm))
     from src.llm.client import ChatClient
 
     settings = load_settings()

@@ -19,6 +19,7 @@ keeps verdicts that were written, and marks runs without one as cancelled.
 import json
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -32,13 +33,17 @@ ACT_GRACE_S = 5.0
 POLL_S = 0.2
 
 
-def spawn_worker(spec: RunSpec) -> subprocess.Popen:
-    """Start the worker and register it (worker.json) before it may start any child."""
+def spawn_worker(spec: RunSpec, cwd: Path | None = None, env: dict | None = None) -> subprocess.Popen:
+    """Start the worker and register it (worker.json) before it may start any child.
+
+    cwd is the source tree the worker runs from (the benchmark passes its frozen copy);
+    env is the worker's environment (default: this process's own).
+    """
     run_dir = Path(spec.run_dir)
     spec.save()
     log = open(run_dir / "worker.log", "w", encoding="utf-8")
     process = subprocess.Popen([sys.executable, "-m", "src.harness.run_one", str(run_dir)],
-                               cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+                               cwd=cwd or ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
     log.close()  # the child keeps its own handle
     write_json_atomic(run_dir / WORKER_FILE, identity(process.pid) | {"registered_at": utc_now()})
     return process
@@ -72,6 +77,10 @@ def _finalise(spec: RunSpec, reason: str | None, killed_at: float | None) -> Run
                                 f"{record.progress.get('phase', 'a later phase')} was cut short")
             if record.facts is None:
                 record.facts_status = "cut_short"
+    elif reason == "cancelled":
+        record.status = STATUS_CANCELLED
+        record.verdict = None
+        record.notes.append("cancelled: the benchmark was stopped while this run was in flight")
     else:
         record.status = record.verdict = "AGENT_ERROR"
         record.error_kind = reason or "crashed"
@@ -88,16 +97,21 @@ def _finalise(spec: RunSpec, reason: str | None, killed_at: float | None) -> Run
     return record
 
 
-def supervise(spec: RunSpec) -> RunRecord:
+def supervise(spec: RunSpec, cwd: Path | None = None, env: dict | None = None,
+              cancel: threading.Event | None = None) -> RunRecord:
+    """Run one worker to its end. Setting `cancel` stops it from outside: the run becomes
+    `cancelled`, unless the worker had already written its verdict, which is kept."""
     run_dir = Path(spec.run_dir)
-    process = spawn_worker(spec)
+    process = spawn_worker(spec, cwd=cwd, env=env)
     started = time.time()
     reason = None
     while process.poll() is None:
         now = time.time()
         record = _load(run_dir)
         progress = record.progress if record else {}
-        if progress.get("phase") == "act" and now > progress.get("act_deadline", float("inf")) + ACT_GRACE_S:
+        if cancel is not None and cancel.is_set():
+            reason = "cancelled"
+        elif progress.get("phase") == "act" and now > progress.get("act_deadline", float("inf")) + ACT_GRACE_S:
             reason = "timeout"
         elif now - started > spec.hard_limit_s():
             reason = "killed"

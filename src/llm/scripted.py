@@ -39,6 +39,17 @@ def resolve(template: dict):
     return reply
 
 
+def _read(path: Path | str):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
 def load_script(path: Path | str) -> list:
-    templates = json.loads(Path(path).read_text(encoding="utf-8"))
+    """A script is a list of templates, or {"cost_per_call": x, "replies": [...]} to simulate usage."""
+    data = _read(path)
+    templates = data["replies"] if isinstance(data, dict) else data
     return [resolve(t) if isinstance(t, dict) else t for t in templates]
+
+
+def script_cost(path: Path | str) -> float:
+    data = _read(path)
+    return float(data.get("cost_per_call", 0.0)) if isinstance(data, dict) else 0.0
