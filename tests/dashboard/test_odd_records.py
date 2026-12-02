@@ -104,10 +104,17 @@ def test_unknown_folders_are_not_found(client):
 
 
 def test_a_folder_name_with_url_characters_is_linked_correctly(client, reports):
-    experiment(reports, "x y#z?q", progress={"status": "complete"})
+    experiment(reports, "x y#z%q", progress={"status": "complete"})
     home = client.get("/").text
-    assert 'href="/experiments/experiments/x%20y%23z%3Fq"' in home
-    assert client.get("/experiments/experiments/x%20y%23z%3Fq").status_code == 200
+    assert 'href="/experiments/experiments/x%20y%23z%25q"' in home
+    assert client.get("/experiments/experiments/x%20y%23z%25q").status_code == 200
+
+
+@pytest.mark.parametrize("name", ["a%3Fb", "a%3Ab", "a%2Ab", "a%7Cb", "a%22b", "a%3Cb", "a%0Ab"])
+def test_a_name_no_system_allows_is_refused_not_an_error(client, name):
+    """On Windows such a name makes every file call fail; no folder of ours can have it."""
+    for url in (f"/experiments/experiments/{name}", f"/api/runs/adhoc/{name}", f"/files/adhoc/{name}/x.jpg"):
+        assert client.get(url).status_code in (400, 404)  # a line break does not even reach the route
 
 
 def test_no_other_page_may_frame_the_dashboard(client):

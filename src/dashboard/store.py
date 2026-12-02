@@ -21,6 +21,7 @@ JOB_LOG_FILE = "dashboard_job.log"
 SCREENSHOTS = "screenshots"
 FILE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 MAX_PATH_CHARS, MAX_SEGMENT_CHARS = 1000, 200
+FORBIDDEN_CHARS = set('\\<>:"|?*') | {chr(c) for c in range(32)}  # not possible in a Windows file name
 RESUMABLE = ("stopped", "stopped_cost", "interrupted", "failed")
 
 
@@ -65,7 +66,7 @@ class Store:
 
     def resolve(self, relative: str) -> Path:
         """A path below the reports folder, or OutsideReports."""
-        if (not relative or len(relative) > MAX_PATH_CHARS or "\x00" in relative or "\\" in relative
+        if (not relative or len(relative) > MAX_PATH_CHARS or FORBIDDEN_CHARS & set(relative)
                 or any(len(part) > MAX_SEGMENT_CHARS for part in relative.split("/"))):
             raise OutsideReports(relative)
         try:
