@@ -12,6 +12,10 @@ from urllib.parse import urlsplit
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 TOKEN_HEADER = "X-Dashboard-Token"
+# No other page may show the dashboard in a frame (a hidden frame could collect a click on
+# "Stop" or "Start"), and other origins may not read its responses.
+RESPONSE_HEADERS = {"X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'",
+                    "Cross-Origin-Resource-Policy": "same-origin", "X-Content-Type-Options": "nosniff"}
 
 
 def new_token() -> str:
@@ -21,19 +25,25 @@ def new_token() -> str:
 def host_allowed(host_header: str | None) -> bool:
     if not host_header:
         return False
-    host = urlsplit(f"//{host_header}").hostname
+    try:
+        host = urlsplit(f"//{host_header}").hostname
+    except ValueError:  # e.g. an unclosed "[" of an IPv6 address
+        return False
     return host in LOCAL_HOSTS
 
 
 def origin_allowed(origin: str | None, host_header: str | None) -> bool:
     if origin is None:
         return True
-    parts = urlsplit(origin)
+    try:
+        parts = urlsplit(origin)
+    except ValueError:
+        return False
     return parts.scheme == "http" and parts.netloc == (host_header or "") and host_allowed(parts.netloc)
 
 
 def token_valid(given: str | None, token: str) -> bool:
-    return bool(given) and secrets.compare_digest(given, token)
+    return bool(given) and secrets.compare_digest(given.encode("utf-8", "replace"), token.encode())
 
 
 def refusal(host: str | None, origin: str | None, given_token: str | None, token: str) -> str | None:

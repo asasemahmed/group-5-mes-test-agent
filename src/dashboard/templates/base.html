@@ -10,9 +10,9 @@
   <header class="bar">
     <a class="brand" href="/">MES test bench</a>
     {% if job %}
-      <a class="job {{ 'job-on' if job.running else '' }}" href="{{ job.page }}">
+      <a class="job {{ 'job-on' if job.running else '' }}" href="{{ job.page | urlencode }}">
         {% if job.running %}<span class="dot"></span>{{ 'Single run' if job.kind == 'run' else 'Benchmark' }} running
-        {% else %}Last job: {{ job.kind }}, {{ 'stopped' if job.stopped else 'ended' }}{% endif %}
+        {% else %}Last job: {{ job.kind }}, {{ 'stopped' if job.stopped else ('failed' if job.failed else 'ended') }}{% endif %}
       </a>
     {% endif %}
   </header>

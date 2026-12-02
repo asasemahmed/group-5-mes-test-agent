@@ -95,3 +95,12 @@ tbody tr:last-child > * { border-bottom: 0; }
   main { padding: 16px; }
   table { display: block; overflow-x: auto; }
 }
+
+.log { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; margin: 10px 0 0; }
+pre.notice { margin: 0 0 16px; }
+.failed-job { margin-bottom: 16px; border-color: var(--bad); }
+.failed-job .muted { display: block; font-size: 13px; }
+.running-now { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.running-now a { margin-right: 12px; }
+.stop-form .muted { margin-left: 10px; }
+.s-starting, .s-stopping { background: #e6f0ee; color: var(--accent); }

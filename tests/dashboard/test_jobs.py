@@ -84,8 +84,11 @@ def test_one_job_at_a_time_and_stop_leaves_nothing(dashboard):
     assert second.status_code == 409 and "already running" in second.text
     processes = job_processes(dashboard)
 
+    wrong = dashboard.post("/jobs/stop", data={"token": dashboard.token, "path": "adhoc/another-run"})
+    assert wrong.status_code == 409 and dashboard.jobs.status()["running"]  # a button of another page stops nothing
     stopped = dashboard.post("/jobs/stop", data={"token": dashboard.token})
     assert stopped.status_code == 303
+    assert dashboard.get(stopped.headers["location"]).status_code == 200  # the page a stop leads to renders
     assert not dashboard.get("/api/job").json()["job"]["running"]
     gone, alive = psutil.wait_procs(processes, timeout=10)
     assert not alive
@@ -102,11 +105,17 @@ def test_a_runner_that_ignores_stop_is_killed_with_its_workers(dashboard):
     processes, ports = processes_of(job.folder, acting)
     processes += job_processes(dashboard)
 
-    assert dashboard.post("/jobs/stop", data={"token": dashboard.token}).status_code == 303
+    started = time.monotonic()
+    assert dashboard.post("/jobs/stop", data={"token": dashboard.token, "path": job.path}).status_code == 303
+    assert time.monotonic() - started < 1.5              # the request does not wait for the runner (grace is 2 s)
+    state = dashboard.get("/api/job").json()["job"]      # and the dashboard keeps answering meanwhile
+    assert state["stopped"] and (state["stopping"] or not state["running"])
+    wait_until(lambda: not dashboard.get("/api/job").json()["job"]["running"], timeout=30)
     assert_nothing_left(processes, ports)
     for record in acting:
         assert read_json(job.folder / record.run_id / RUN_FILE)["status"] == "cancelled"
     assert dashboard.get(f"/api/experiments/{job.path}").json()["status"] == "interrupted"
+    assert "Continue this experiment" in dashboard.get(f"/experiments/{job.path}").text
 
 
 @pytest.mark.parametrize("headers, data, code", [
@@ -129,3 +138,110 @@ def test_the_dashboards_own_origin_is_accepted(dashboard):
     dashboard.post("/jobs/stop", data={"token": dashboard.token}, headers={"Origin": BASE})
     assert not dashboard.jobs.status()["running"]
     json.dumps(dashboard.jobs.status())  # the job state is plain data
+
+
+# ---- findings of the review of 2026-12-02 -------------------------------------------------------
+
+HANG = {"spec": {"test_hooks": {"hang_in": "act"}, "tester_timeout_s": 60}}
+
+
+def test_a_refused_benchmark_shows_its_reason(dashboard):
+    form = {"token": dashboard.token, "mode": "fake", "scenarios": ["SP-99"], "repeats": "1"}
+    response = dashboard.post("/jobs/benchmark", data=form)
+    path = response.headers["location"].removeprefix("/experiments/")
+    state = wait_until(lambda: (s := dashboard.get(f"/api/experiments/{path}").json())["status"] == "failed" and s, timeout=30)
+    assert "unknown approach or scenario: SP-99" in state["message"] and state["active"] is False
+    page = dashboard.get(f"/experiments/{path}").text
+    assert "This benchmark did not start" in page and "SP-99" in page and "Starting…" not in page
+    job = dashboard.get("/api/job").json()["job"]
+    assert job["failed"] and job["exit_code"] == 2 and "SP-99" in job["log_tail"]
+    assert "ended with an error" in dashboard.get("/").text
+
+
+def test_limits_of_the_form_are_enforced_on_the_server(dashboard):
+    for field, value in (("repeats", "99"), ("concurrency", "50"), ("repeats", "0")):
+        response = dashboard.post("/jobs/benchmark", data={"token": dashboard.token, "mode": "fake", field: value})
+        assert response.status_code == 409 and "must be between" in response.text
+    assert dashboard.jobs.status() is None
+
+
+def test_a_benchmark_is_stopped_cleanly_and_can_be_continued_from_the_dashboard(dashboard):
+    job = dashboard.jobs.start_benchmark(approaches=["playwright_baseline"], scenarios=["SP-03"], repeats=1,
+                                        concurrency=2, fake=True, test_hooks=HANG)
+    acting = wait_for_acting_workers(job.folder, 2)
+    processes, ports = processes_of(job.folder, acting)
+    page = dashboard.get(f"/experiments/{job.path}").text
+    assert "Stop benchmark" in page and acting[0].run_id in page       # in-flight runs are linked
+    live = dashboard.get(f"/api/runs/{job.path}/{acting[0].run_id}").json()
+    assert live["finished"] is False                                    # ... and can be watched
+    assert dashboard.get(f"/runs/{job.path}/{acting[0].run_id}").status_code == 200
+
+    assert dashboard.post("/jobs/stop", data={"token": dashboard.token, "path": job.path}).status_code == 303
+    wait_until(lambda: not dashboard.get("/api/job").json()["job"]["running"], timeout=30)
+    assert_nothing_left(processes, ports)
+    state = dashboard.get(f"/api/experiments/{job.path}").json()
+    assert (state["status"], state["resumable"]) == ("stopped", True)   # the runner ended by itself, with a summary
+    assert (job.folder / "summary.json").exists()
+
+    resumed = dashboard.post("/jobs/resume", data={"token": dashboard.token, "path": job.path})
+    assert resumed.status_code == 303 and resumed.headers["location"] == f"/experiments/{job.path}"
+    done = wait_until(lambda: (s := dashboard.get(f"/api/experiments/{job.path}").json())["status"] == "complete" and s, timeout=60)
+    assert done["terminal"] == done["planned"] == 2
+    wait_until(lambda: not dashboard.get("/api/job").json()["job"]["running"], timeout=30)
+    assert "the experiment was resumed" in dashboard.get(f"/experiments/{job.path}").text
+
+
+def test_a_benchmark_started_outside_the_dashboard_can_be_asked_to_stop(dashboard, tmp_path):
+    import subprocess
+    import sys
+
+    from src.config import ROOT
+    from src.dashboard.jobs import FAKE_DIR
+
+    folder = tmp_path / "reports" / "experiments" / "from-the-command-line"
+    runner = subprocess.Popen([sys.executable, "-m", "src.benchmark.runner", "--output-dir", str(folder), "--fake-llm", str(FAKE_DIR),
+                               "--approaches", "playwright_baseline", "--scenarios", "SP-03", "--repeats", "1",
+                               "--test-hooks", json.dumps(HANG)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        acting = wait_for_acting_workers(folder, 2)
+        processes, ports = processes_of(folder, acting)
+        path = "experiments/from-the-command-line"
+        state = dashboard.get(f"/api/experiments/{path}").json()
+        assert (state["status"], state["active"], state["job_running"]) == ("running", True, False)
+        assert dashboard.post("/jobs/stop", data={"token": dashboard.token, "path": path}).status_code == 303
+        assert runner.wait(timeout=60) == 1
+        assert_nothing_left(processes, ports)
+        assert dashboard.get(f"/api/experiments/{path}").json()["status"] == "stopped"
+    finally:
+        if runner.poll() is None:
+            runner.kill()
+
+
+def test_shutdown_cleans_up_after_a_job_whose_process_is_already_gone(dashboard):
+    """E.g. the job was killed from outside: its worker must not keep running unsupervised."""
+    assert start_run(dashboard).status_code == 303
+    job = dashboard.jobs.job
+    wait_until(lambda: (job.folder / "worker.json").exists(), every=0.05)
+    worker = psutil.Process(json.loads((job.folder / "worker.json").read_text())["pid"])
+    job.process.kill()
+    job.process.wait(timeout=10)
+    assert worker.is_running()
+
+    dashboard.jobs.shutdown()
+    gone, alive = psutil.wait_procs([worker], timeout=10)
+    assert not alive
+    assert read_json(job.folder / RUN_FILE)["status"] == "cancelled"
+
+
+def test_a_continued_experiment_is_shown_as_starting_until_its_runner_reports(dashboard, monkeypatch):
+    """Right after "Continue" progress.json still holds the state of the start before."""
+    folder = dashboard.jobs.reports / "experiments" / "old"
+    folder.mkdir(parents=True)
+    (folder / "experiment.json").write_text(json.dumps({"experiment_id": "old", "mode": "fake", "planned_runs": []}))
+    (folder / "progress.json").write_text(json.dumps({"status": "stopped"}))
+    assert dashboard.get("/api/experiments/experiments/old").json()["status"] == "stopped"
+    monkeypatch.setattr(dashboard.jobs, "status", lambda: {"kind": "benchmark", "path": "experiments/old", "running": True,
+                                                           "stopping": False, "stopped": False, "failed": False, "page": "/"})
+    state = dashboard.get("/api/experiments/experiments/old").json()
+    assert (state["status"], state["resumable"], state["job_running"]) == ("starting", False, True)
+    assert 'data-status="starting"' in dashboard.get("/experiments/experiments/old").text  # so the page keeps polling

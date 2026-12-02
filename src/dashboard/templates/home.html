@@ -3,17 +3,26 @@
 <h1>Test bench</h1>
 {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
 
+{% if job and job.failed %}
+<section class="panel failed-job">
+  <strong>The last {{ 'single run' if job.kind == 'run' else 'benchmark' }} ended with an error</strong>
+  <span class="muted">{{ job.path }} · exit code {{ job.exit_code }}</span>
+  {% if job.log_tail %}<pre class="log">{{ job.log_tail }}</pre>{% endif %}
+</section>
+{% endif %}
+
 {% if job and job.running %}
 <section class="panel running">
   <div>
-    <strong>{{ 'Single run' if job.kind == 'run' else 'Benchmark' }} in progress</strong>
+    <strong>{{ 'Single run' if job.kind == 'run' else 'Benchmark' }} {{ 'is stopping' if job.stopping else 'in progress' }}</strong>
     <span class="muted">{{ job.path }} · since {{ job.started_at[11:19] }} UTC</span>
   </div>
   <div class="actions">
-    <a class="button" href="{{ job.page }}">Watch</a>
+    <a class="button" href="{{ job.page | urlencode }}">Watch</a>
     <form method="post" action="/jobs/stop">
       <input type="hidden" name="token" value="{{ token }}">
-      <button class="button danger" type="submit">Stop</button>
+      <input type="hidden" name="path" value="{{ job.path }}">
+      <button class="button danger" type="submit" {% if job.stopping %}disabled{% endif %}>Stop</button>
     </form>
   </div>
 </section>
@@ -60,8 +69,8 @@
         <div class="inline">{% for s in scored_ids %}<label class="check"><input type="checkbox" name="scenarios" value="{{ s }}"> {{ s }}</label>{% endfor %}</div>
       </fieldset>
       <div class="inline">
-        <label>Repeats <input type="number" name="repeats" value="1" min="1" max="20"></label>
-        <label>Parallel runs <input type="number" name="concurrency" value="3" min="1" max="6"></label>
+        <label>Repeats <input type="number" name="repeats" value="1" min="1" max="{{ max_repeats }}"></label>
+        <label>Parallel runs <input type="number" name="concurrency" value="3" min="1" max="{{ max_concurrency }}"></label>
       </div>
       <button class="button" type="submit" {% if job and job.running %}disabled{% endif %}>Start benchmark</button>
     </form>
@@ -75,7 +84,7 @@
   <tbody>
   {% for e in experiments %}
     <tr>
-      <td><a href="/experiments/{{ e.path }}">{{ e.path }}</a></td>
+      <td><a href="/experiments/{{ e.path | urlencode }}">{{ e.path }}</a></td>
       <td>{{ e.mode }}</td>
       <td>{{ e.terminal if e.terminal is not none else '–' }} / {{ e.planned }}</td>
       <td>{{ e.status or '–' }}</td>
@@ -93,7 +102,7 @@
   <tbody>
   {% for r in runs %}
     <tr>
-      <td><a href="/runs/{{ r.path }}">{{ r.run_id }}</a></td>
+      <td><a href="/runs/{{ r.path | urlencode }}">{{ r.run_id }}</a></td>
       <td>{{ approach_names.get(r.approach, r.approach) }}</td>
       <td>{{ r.defect_state }}</td>
       <td><span class="status s-{{ r.status }}">{{ r.status }}</span></td>
