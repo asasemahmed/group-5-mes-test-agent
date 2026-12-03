@@ -182,8 +182,8 @@ affected. The published manifest names the commit the experiment ran from.
 ## Limitations
 
 - The system under test is our own mini MES on SQLite, not independent production software.
-  The bibliography report and the slides name OpenMES on PostgreSQL in Docker; the team
-  laptops (8 GB RAM, no Docker) could not run it. To limit the weakness, the mini MES has
+  The first plan, and the report and slides as first presented, named OpenMES on PostgreSQL
+  in Docker; the team laptops (8 GB RAM, no Docker) could not run it. To limit the weakness, the mini MES has
   several pages and two ways to reach the issue form, and the defects and the claims that count
   for each defect were fixed before any agent work.
 - Development and scored scenarios are the same kinds of task on the same application. The

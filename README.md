@@ -234,8 +234,9 @@ reports/                  run folders (local only, ignored by git)
 ## 9. Limitations
 
 - The system under test is our own small application, not independent production software.
-  The bibliography report and the slides still name OpenMES on PostgreSQL; the team laptops
-  could not run it, so the study moved to a local mini MES on SQLite.
+  The first plan was OpenMES on PostgreSQL in Docker; the team laptops could not run it, so
+  the study moved to a local mini MES on SQLite. The report and the slides were updated for
+  this on 2026-12-03.
 - Three scenarios, three defects, one model, five repeats per cell. The numbers describe this
   setup and are too few for statistical claims.
 - Development and scored scenarios are the same kinds of task on the same application. The
