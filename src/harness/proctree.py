@@ -1,6 +1,13 @@
 """Find and stop whole process trees, the same way on macOS and Windows (psutil)."""
 
+import json
+import os
+import threading
+import time
+
 import psutil
+
+OWNER_ENV = "MES_JOB_OWNER"  # set by the dashboard for the jobs it starts
 
 
 def alive_descendants(pid: int) -> list[int]:
@@ -49,3 +56,28 @@ def is_same_process(saved: dict) -> bool:
         return process.is_running() and abs(process.create_time() - saved["create_time"]) < 0.01
     except (psutil.NoSuchProcess, KeyError):
         return False
+
+
+def owner_env() -> dict:
+    """Environment entry that names this process as the owner of a job it starts."""
+    return {OWNER_ENV: json.dumps(identity(os.getpid()))}
+
+
+def watch_owner(on_gone, environ=None, poll_s: float = 1.0) -> bool:
+    """If this process was started as a job of a dashboard, call `on_gone` once when that
+    dashboard is gone, however it ended (killed, crashed, window closed). A job started from
+    a terminal has no owner: nothing is watched and False is returned."""
+    try:
+        owner = json.loads((os.environ if environ is None else environ)[OWNER_ENV])
+    except (KeyError, ValueError):
+        return False
+    if not isinstance(owner, dict):
+        return False
+
+    def watch():
+        while is_same_process(owner):
+            time.sleep(poll_s)
+        on_gone()
+
+    threading.Thread(target=watch, name="owner-watch", daemon=True).start()
+    return True

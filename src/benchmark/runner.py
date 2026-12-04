@@ -43,7 +43,7 @@ from src.config import ROOT, ConfigError, load_settings
 from src.harness.records import (STATUS_CANCELLED, USAGE_FILE, VERDICTS, RunRecord, append_jsonl, read_json, read_jsonl,
                                  summarise_ledger, utc_now, write_json_atomic)
 from src.harness.spec import APPROACHES, STATES, RunSpec
-from src.harness.proctree import identity
+from src.harness.proctree import identity, watch_owner
 from src.harness.supervisor import record_from_spec, recover, supervise
 
 SCENARIOS = ("SP-01", "SP-02", "SP-03")
@@ -561,6 +561,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: stop_event.set())
+    watch_owner(stop_event.set)  # started from the dashboard: stop when the dashboard is gone
     hooks = json.loads(args.test_hooks) if args.test_hooks else {}
     opts = Options(output_dir=args.output_dir, approaches=_csv_list(args.approaches), scenarios=_csv_list(args.scenarios),
                    repeats=args.repeats, concurrency=args.concurrency,

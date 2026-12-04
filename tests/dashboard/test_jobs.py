@@ -1,7 +1,9 @@
 """Starting and stopping jobs from the dashboard (plan step 7.2). Offline, real processes."""
 
 import json
+import os
 import time
+from pathlib import Path
 
 import psutil
 import pytest
@@ -9,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from src.dashboard.app import create_app
 from src.harness.records import RUN_FILE, read_json
+from src.harness.supervisor import recover
 from tests.benchmark.test_stop import assert_nothing_left, processes_of, wait_for_acting_workers
 
 BASE = "http://127.0.0.1:8000"
@@ -245,3 +248,82 @@ def test_a_continued_experiment_is_shown_as_starting_until_its_runner_reports(da
     state = dashboard.get("/api/experiments/experiments/old").json()
     assert (state["status"], state["resumable"], state["job_running"]) == ("starting", False, True)
     assert 'data-status="starting"' in dashboard.get("/experiments/experiments/old").text  # so the page keeps polling
+
+
+# ---- a dashboard that is killed and cannot stop its job itself ------------------------------------
+
+KILLED_DASHBOARD = """
+import json, os, sys, time
+from pathlib import Path
+from src.dashboard.jobs import JobManager
+jobs = JobManager(Path(sys.argv[1]))
+job = jobs.start_benchmark(approaches=["playwright_baseline"], scenarios=["SP-03"], repeats=1, concurrency=2,
+                           fake=True, test_hooks=json.loads(sys.argv[2]))
+print(os.getpid(), job.process.pid, job.folder, flush=True)
+time.sleep(300)
+"""
+
+
+def test_a_benchmark_stops_itself_when_its_dashboard_is_killed(tmp_path):
+    import subprocess
+    import sys
+
+    from src.benchmark.runner import PROGRESS_FILE
+    from src.config import ROOT
+
+    owner = subprocess.Popen([sys.executable, "-c", KILLED_DASHBOARD, str(tmp_path / "reports"), json.dumps(HANG)],
+                             cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    runner = None
+    try:
+        owner_pid, runner_pid, folder = owner.stdout.readline().strip().split(" ", 2)
+        runner = psutil.Process(int(runner_pid))
+        acting = wait_for_acting_workers(Path(folder), 2)
+        processes, ports = processes_of(Path(folder), acting)
+        psutil.Process(int(owner_pid)).kill()  # the interpreter itself (in a Windows venv `owner` is its launcher)
+        owner.kill()
+        owner.wait(timeout=10)
+        assert runner.is_running()             # nobody told the runner anything
+
+        gone, alive = psutil.wait_procs([runner], timeout=60)
+        assert not alive
+        assert_nothing_left(processes, ports)
+        for record in acting:
+            assert read_json(Path(folder) / record.run_id / RUN_FILE)["status"] == "cancelled"
+        assert read_json(Path(folder) / PROGRESS_FILE)["status"] == "stopped"
+    finally:
+        owner.stdout.close()
+        if owner.poll() is None:
+            owner.kill()
+        if runner is not None and runner.is_running():  # the test failed: leave nothing behind
+            runner.kill()
+            recover(folder)
+
+
+def test_a_single_run_whose_dashboard_is_gone_is_cancelled(tmp_path):
+    import subprocess
+    import sys
+
+    from src.config import ROOT
+    from src.harness.proctree import OWNER_ENV, identity
+
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    owner = identity(gone.pid)
+    gone.wait(timeout=30)
+    folder = tmp_path / "run"
+    command = [sys.executable, "-m", "src.agent.runner", "--scenario", "SP-03", "--approach", "playwright_baseline",
+               "--run-dir", str(folder)]
+    done = subprocess.run(command, cwd=ROOT, env=os.environ | {OWNER_ENV: json.dumps(owner)}, capture_output=True,
+                          text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert read_json(folder / RUN_FILE)["status"] == "cancelled"
+    worker = json.loads((folder / "worker.json").read_text())
+    assert not psutil.pid_exists(worker["pid"]) or psutil.Process(worker["pid"]).create_time() != worker["create_time"]
+
+
+def test_a_run_started_from_a_terminal_has_no_owner_to_watch():
+    from src.harness.proctree import OWNER_ENV, watch_owner
+
+    called = []
+    assert watch_owner(called.append, environ={}) is False
+    assert watch_owner(called.append, environ={OWNER_ENV: "not json"}) is False
+    assert called == []

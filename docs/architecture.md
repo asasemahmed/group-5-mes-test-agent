@@ -157,6 +157,8 @@ source cannot be read.
 single run or a benchmark), the run page (latest screenshot, steps, verdict; refreshed every
 second) and the experiment page (progress, metrics table, runs). It reads only the files under
 `reports/` and uses the same supervisor and runner as the commands. One job runs at a time.
+When the dashboard ends, it stops its job; if it is killed and cannot, the job notices that
+its dashboard is gone and stops itself.
 State-changing requests need the page's token and a matching `Host` and `Origin`.
 
 ## Security

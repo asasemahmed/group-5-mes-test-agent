@@ -179,6 +179,11 @@ Changed after the experiment (same day): the benchmark runner now reports a benc
 An experiment that is not stopped does not reach that code, so the published results are not
 affected. The published manifest names the commit the experiment ran from.
 
+Changed on 2026-12-04: a run or benchmark started from the dashboard now stops itself when the
+dashboard is killed and cannot stop it any more. Runs started from a terminal, as the scored
+experiment was, are not touched by this. The mini MES, the prompt and the observer are
+unchanged (tags `mes-v1` and `agent-v1`).
+
 ## Limitations
 
 - The system under test is our own mini MES on SQLite, not independent production software.

@@ -10,10 +10,12 @@ The run folder is reports/adhoc/<run id>/ (run.json, trace.jsonl, usage.jsonl, s
 
 import argparse
 import sys
+import threading
 from datetime import datetime
 from pathlib import Path
 
 from src.config import ROOT
+from src.harness.proctree import watch_owner
 from src.harness.spec import APPROACHES, RunSpec
 from src.harness.supervisor import supervise
 
@@ -39,7 +41,8 @@ def main(argv: list[str] | None = None) -> int:
     spec = RunSpec(run_id=run_id, scenario_id=args.scenario, approach=args.approach, defect_state=state,
                    run_dir=str(run_dir), scenario_set=args.scenario_set, headless=not args.headed,
                    fake_llm=args.fake_llm)
-    record = supervise(spec)
+    cancel = threading.Event()  # started from the dashboard: cancel when the dashboard is gone
+    record = supervise(spec, cancel=cancel if watch_owner(cancel.set) else None)
 
     print(f"{args.scenario} · {args.approach} · {state}")
     print(f"verdict: {record.verdict}" + (f" ({record.error_kind})" if record.error_kind else ""))

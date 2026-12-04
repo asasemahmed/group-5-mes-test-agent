@@ -5,7 +5,8 @@ A job is a child process running the same command a person would type:
     benchmark   python -m src.benchmark.runner --output-dir reports/experiments/<stamp> ...
 
 The job runs in its own process group, so Ctrl+C in the dashboard's terminal reaches the
-dashboard only, which then stops its job itself (shutdown).
+dashboard only, which then stops its job itself (shutdown). If the dashboard is killed and
+cannot do that, the job notices that its owner is gone and stops itself (watch_owner).
 
 Stop: a benchmark gets a STOP file and has `stop_grace_s` to cancel its in-flight runs and
 write its summary itself; the request returns at once and a background thread escalates.
@@ -28,7 +29,7 @@ import psutil
 
 from src.benchmark.manifest import MANIFEST_FILE
 from src.config import ROOT
-from src.harness.proctree import kill_tree
+from src.harness.proctree import kill_tree, owner_env
 from src.harness.records import STATUS_CANCELLED, RunRecord, utc_now
 from src.harness.spec import APPROACHES, SPEC_FILE, RunSpec
 from src.harness.supervisor import record_from_spec, recover
@@ -108,7 +109,7 @@ class JobManager:
         group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32"
                  else {"start_new_session": True})
         process = subprocess.Popen(command, cwd=self.source_root, stdout=log, stderr=subprocess.STDOUT,
-                                   env=os.environ | {"PYTHONUNBUFFERED": "1"}, **group)
+                                   env=os.environ | {"PYTHONUNBUFFERED": "1"} | owner_env(), **group)
         log.close()
         self.job = Job(kind, folder.relative_to(self.reports).as_posix(), folder, command, process)
         return self.job
