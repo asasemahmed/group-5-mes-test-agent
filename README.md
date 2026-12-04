@@ -204,7 +204,8 @@ python -m src.dashboard          # http://127.0.0.1:8000, reachable from this co
 ```
 
 To look at the system under test itself: `python -m src.mes --port 8080`, optionally with
-`--defects DEF-03`.
+`--defects DEF-03`. To measure the speed targets that need no model on your computer (free,
+about a minute): `python -m src.harness.measure_speed`.
 
 ## 8. Repository structure
 
@@ -213,6 +214,7 @@ data/                     parts, work orders, defects, settings of the published
 docs/
   architecture.md         how the system is built
   evaluation_protocol.md  how the experiment is run and scored
+  windows_final_check.md  the hand check on a Windows laptop
   results/experiment_01/  results of the published experiment
   plans/                  design and implementation plan
   presentations/          bibliography and methodology slides
