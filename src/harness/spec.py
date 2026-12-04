@@ -26,6 +26,7 @@ class RunSpec:
     teardown_allowance_s: float = 15.0
     margin_s: float = 10.0
     headless: bool = True
+    demo: bool = False                      # slowed down and explained on screen; never in a benchmark
     # agent approaches only; None means: take it from the settings (src/config.py)
     model: str | None = None
     observation_mode: str | None = None

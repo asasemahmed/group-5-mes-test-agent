@@ -5,6 +5,9 @@ element, browser error) is retried with a fresh observation and the error shown 
 model, within the self-correction limit. A form that already left the browser is never
 retried (submission guard). Every request that was sent while the scenario's part was
 in view counts as the agent having seen it (evidence, design section 6.2).
+
+A presenter (demo mode only) draws on the page between observations; it clears its drawing
+before every observation and before every action, so the agent's view is unchanged.
 """
 
 import time
@@ -36,7 +39,7 @@ def _element_name(observation, number) -> str:
 
 def run_agent(test_case: str, part_id: str, page, planner, observer, actuator, recorder, *,
               mode: str = "image", max_retries: int = 3, max_steps: int = 20, deadline: float | None = None,
-              on_attempt=None, clock=time.monotonic) -> AgentResult:
+              on_attempt=None, clock=time.monotonic, presenter=None) -> AgentResult:
     history: list[str] = []
     counters = {"attempts": 0, "step_retries": 0, "submission_guard": 0}
     step_number = 0
@@ -54,8 +57,12 @@ def run_agent(test_case: str, part_id: str, page, planner, observer, actuator, r
                 return finish("error", error_kind="timeout", error="the tester's time ran out")
             attempt += 1
             counters["attempts"] += 1
+            if presenter:
+                presenter.clear()
             observation = observer.observe(page, step_number, attempt)
             view = part_view(page, part_id)
+            if presenter:
+                presenter.thinking(step_number, attempt)
             entry = {"step": step_number, "attempt": attempt, "screenshot": observation.screenshot_path, "title": observation.title}
 
             try:
@@ -81,11 +88,15 @@ def run_agent(test_case: str, part_id: str, page, planner, observer, actuator, r
                 entry.update(outcome="done", verdict=step.verdict, claim=step.claim, summary=step.summary)
                 if on_attempt:
                     on_attempt(entry)
+                if presenter:
+                    presenter.done(step_number, step)
                 return finish("done", verdict=step.verdict, claim=step.claim, summary=step.summary)
 
             raw = ""
             if step is not None:
                 submissions_before = len(recorder.submissions)
+                if presenter:
+                    presenter.action(step_number, step, _element_name(observation, step.element).strip().strip('"'))
                 try:
                     result = actuator.execute(step)
                     history.append(f"{step.describe()}{_element_name(observation, step.element)} -> {result.description}")

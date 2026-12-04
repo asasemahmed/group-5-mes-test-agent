@@ -27,6 +27,7 @@ from pathlib import Path
 
 from src.harness.evidence import EvidenceRecorder, check
 from src.harness.mes_instance import MesInstance
+from src.agent.presenter import BASELINE_SLOW_MO_MS
 from src.harness.proctree import identity
 from src.config import load_settings
 from src.harness.records import TRACE_FILE, USAGE_FILE, PhaseTimer, RunRecord, append_jsonl, summarise_ledger, utc_now
@@ -121,6 +122,21 @@ def agent_retries(spec: RunSpec) -> int:
     return spec.max_agent_retries if spec.max_agent_retries is not None else load_settings().max_agent_retries
 
 
+def make_presenter(spec: RunSpec, page):
+    """Demo mode only: the on-screen explanation of the run (src/agent/presenter.py)."""
+    if not spec.demo:
+        return None
+    from src.agent.presenter import Presenter
+
+    names = {"playwright_baseline": "Playwright script", "pure_agent": "Pure agent",
+             "agent_with_verification": "Agent with verification"}
+    source = "replay of recorded model answers" if spec.fake_llm else (spec.model or load_settings().llm_model)
+    subtitle = f"{spec.scenario_id} · {names[spec.approach]} · defect {'on' if spec.defect_state == 'defect' else 'off'}"
+    if spec.approach != "playwright_baseline":
+        subtitle += f" · {source}"
+    return Presenter(page, subtitle=subtitle, pace=float(spec.test_hooks.get("demo_pace", 1.0)))
+
+
 def run_agent_tester(spec: RunSpec, scenario, page, base_url: str, recorder, deadline: float, run_dir: Path) -> TesterOutcome:
     from src.agent.actuator import Actuator
     from src.agent.loop import run_agent
@@ -132,11 +148,13 @@ def run_agent_tester(spec: RunSpec, scenario, page, base_url: str, recorder, dea
     page.set_default_timeout(10_000)
     _hang_if(spec, "act")
     client = make_client(spec, run_dir)
+    presenter = make_presenter(spec, page)
     try:
         result = run_agent(scenario.public_text(), scenario.action.part_id, page, Planner(client),
                            Observer(run_dir, mode=mode), Actuator(page), recorder, mode=mode,
                            max_retries=agent_retries(spec), max_steps=spec.agent_max_steps or settings.agent_max_steps,
-                           deadline=deadline, on_attempt=lambda entry: append_jsonl(run_dir / TRACE_FILE, entry))
+                           deadline=deadline, on_attempt=lambda entry: append_jsonl(run_dir / TRACE_FILE, entry),
+                           presenter=presenter)
     finally:
         client.close()
     counters = result.counters | client.counters.to_dict()
@@ -171,6 +189,9 @@ def run(run_dir: Path) -> RunRecord:
         record.timing = timer.to_dict()
         record.save(run_dir)
 
+    if spec.demo:
+        record.notes.append("demo: the run was slowed down and explained on screen; its times are not comparable "
+                            "with the benchmark")
     progress("startup")
     mes = playwright = browser = None
     try:
@@ -183,7 +204,8 @@ def run(run_dir: Path) -> RunRecord:
             from playwright.sync_api import sync_playwright
 
             playwright = sync_playwright().start()
-            browser = playwright.chromium.launch(headless=spec.headless)
+            slow = spec.demo and spec.approach == "playwright_baseline"  # too fast to watch otherwise
+            browser = playwright.chromium.launch(headless=spec.headless, slow_mo=BASELINE_SLOW_MO_MS if slow else 0)
             timer.milestone("browser_ready")
             page = browser.new_context(viewport={"width": 1280, "height": 800}).new_page()
             recorder = EvidenceRecorder().attach(page)
@@ -237,6 +259,8 @@ def run(run_dir: Path) -> RunRecord:
                 except Exception as error:  # noqa: BLE001 - facts can never change the verdict
                     record.facts_status = "missing"
                     record.notes.append(f"facts: {type(error).__name__}: {error}")
+        if spec.demo and (presenter := make_presenter(spec, page)):
+            presenter.result(record)  # the closing card, before the window closes
         progress("teardown")
     except Exception as error:  # noqa: BLE001 - e.g. the MES or the browser did not start
         if record.verdict is None:

@@ -4,6 +4,7 @@ Usage:
     python -m src.agent.runner --scenario SP-03 --approach agent_with_verification --defect on
     python -m src.agent.runner --set dev --scenario DEV-02 --approach pure_agent --defect off
     python -m src.agent.runner --scenario SP-03 --approach pure_agent --fake-llm tests/fixtures/fake_llm/SP-03.json
+    python -m src.agent.runner --scenario SP-03 --defect on --demo        (watch it: see docs/demo.md)
 
 The run folder is reports/adhoc/<run id>/ (run.json, trace.jsonl, usage.jsonl, screenshots).
 """
@@ -28,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--set", dest="scenario_set", default="scored", choices=["scored", "dev"])
     parser.add_argument("--fake-llm", help="scripted replies instead of the real model (offline)")
     parser.add_argument("--headed", action="store_true", help="show the browser window")
+    parser.add_argument("--demo", action="store_true",
+                        help="show the browser window, slowed down, with the agent's thoughts on the page")
     parser.add_argument("--run-dir", help="run folder (default: reports/adhoc/<run id>); its name is the run id")
     args = parser.parse_args(argv)
 
@@ -39,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
         run_id = f"{args.scenario}-{args.approach}-{state}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
         run_dir = ROOT / "reports" / "adhoc" / run_id
     spec = RunSpec(run_id=run_id, scenario_id=args.scenario, approach=args.approach, defect_state=state,
-                   run_dir=str(run_dir), scenario_set=args.scenario_set, headless=not args.headed,
+                   run_dir=str(run_dir), scenario_set=args.scenario_set, headless=not (args.headed or args.demo), demo=args.demo,
                    fake_llm=args.fake_llm)
     cancel = threading.Event()  # started from the dashboard: cancel when the dashboard is gone
     record = supervise(spec, cancel=cancel if watch_owner(cancel.set) else None)

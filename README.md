@@ -182,6 +182,10 @@ python -m src.agent.runner --scenario SP-03 --approach playwright_baseline --def
 python -m src.agent.runner --scenario SP-03 --approach agent_with_verification --defect on --headed
 ```
 
+To watch a run in a browser window, slowed down and with the agent's thoughts on the page, add
+`--demo` (or tick "Demo" in the dashboard). How to show it in a presentation:
+[docs/demo.md](docs/demo.md).
+
 **3. Run a benchmark** of all 90 runs:
 
 ```bash
@@ -215,6 +219,7 @@ docs/
   architecture.md         how the system is built
   evaluation_protocol.md  how the experiment is run and scored
   windows_final_check.md  the hand check on a Windows laptop
+  demo.md                 how to show a live demo
   results/experiment_01/  results of the published experiment
   plans/                  design and implementation plan
   presentations/          bibliography and methodology slides
@@ -224,7 +229,7 @@ src/
   main.py                 the business rules as a small reference model
   harness/                one run: MES instance, evidence, records, supervisor
   llm/                    model client, scripted client, smoke test
-  agent/                  observer, planner, actuator, loop, prompt
+  agent/                  observer, planner, actuator, loop, prompt, demo presenter
   baseline/               conventional Playwright scripts
   oracle/                 database, API and page inspectors, rules, verdict
   benchmark/              runner, scoring, metrics

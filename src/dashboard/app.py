@@ -210,7 +210,7 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
     @app.post("/jobs/run")
     def start_run(request: Request, token_field: str | None = Form(None, alias="token"),
                   scenario: str = Form(...), approach: str = Form(...), defect: str | None = Form(None),
-                  fake: str | None = Form(None)):
+                  fake: str | None = Form(None), demo: str | None = Form(None)):
         if (refused := checked(request, token_field)) is not None:
             return refused
         scenario_set = "dev" if scenario.startswith("DEV-") else "scored"
@@ -218,7 +218,8 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
         if scenario not in known:
             return home_page(request, error=f"unknown scenario {scenario!r}", status_code=400)
         try:
-            job = jobs.start_run(scenario, approach, defect=bool(defect), fake=bool(fake), scenario_set=scenario_set)
+            job = jobs.start_run(scenario, approach, defect=bool(defect), fake=bool(fake), scenario_set=scenario_set,
+                                 demo=bool(demo))
         except JobRefused as error:
             return home_page(request, error=str(error), status_code=409)
         return RedirectResponse(f"/runs/{quote(job.path)}", status_code=303)

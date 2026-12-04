@@ -37,6 +37,7 @@ from src.harness.supervisor import record_from_spec, recover
 STOP_FILE = "STOP"
 JOB_LOG_FILE = "dashboard_job.log"
 FAKE_DIR = ROOT / "tests" / "fixtures" / "fake_llm"
+DEMO_REPLAY_DIR = ROOT / "data" / "demo"   # real model answers to replay in an offline demo
 MAX_REPEATS, MAX_CONCURRENCY = 20, 6
 
 
@@ -116,7 +117,8 @@ class JobManager:
 
     # ---- start ------------------------------------------------------------------------------
 
-    def start_run(self, scenario: str, approach: str, defect: bool, fake: bool, scenario_set: str = "scored") -> Job:
+    def start_run(self, scenario: str, approach: str, defect: bool, fake: bool, scenario_set: str = "scored",
+                  demo: bool = False) -> Job:
         if approach not in APPROACHES:
             raise JobRefused(f"unknown approach {approach!r}")
         with self._lock:
@@ -125,8 +127,11 @@ class JobManager:
             folder = self.reports / "adhoc" / f"{scenario}-{approach}-{state}-{_stamp()}"
             command = [sys.executable, "-m", "src.agent.runner", "--scenario", scenario, "--approach", approach,
                        "--defect", "on" if defect else "off", "--set", scenario_set, "--run-dir", str(folder)]
+            if demo:
+                command.append("--demo")
             if fake and approach != "playwright_baseline":
-                script = self.fake_dir / f"{scenario}.json"
+                replay = DEMO_REPLAY_DIR / f"{scenario}.json"
+                script = replay if demo and replay.is_file() else self.fake_dir / f"{scenario}.json"
                 if not script.is_file():
                     raise JobRefused(f"there are no scripted replies for {scenario}")
                 command += ["--fake-llm", str(script)]

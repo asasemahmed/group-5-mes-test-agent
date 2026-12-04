@@ -49,3 +49,6 @@ reports/*
 *.swo
 .DS_Store
 Thumbs.db
+
+# local editor and assistant settings
+.claude/

@@ -104,3 +104,5 @@ pre.notice { margin: 0 0 16px; }
 .running-now a { margin-right: 12px; }
 .stop-form .muted { margin-left: 10px; }
 .s-starting, .s-stopping { background: #e6f0ee; color: var(--accent); }
+.now { margin: 14px 0 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--surface); font-size: 16px; }
+.now code { font-size: 14px; margin-left: 6px; }

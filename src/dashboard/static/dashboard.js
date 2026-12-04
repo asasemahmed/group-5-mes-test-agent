@@ -70,6 +70,16 @@
         img.hidden = false;
         text("shot-caption", r.latest_screenshot);
       }
+      var now = document.getElementById("now");
+      var last = r.trace && r.trace.length ? r.trace[r.trace.length - 1] : null;
+      if (now) {
+        now.hidden = !(last && !r.finished);
+        if (last) {
+          text("now-step", "Now, step " + (last.step || "") + ":");
+          text("now-thought", last.thought || "");
+          text("now-action", last.action || "");
+        }
+      }
       if (r.trace && r.trace.length !== shownSteps) {
         shownSteps = r.trace.length;
         var body = document.getElementById("steps");
