@@ -337,15 +337,19 @@ def test_a_stop_still_works_after_the_cost_limit_tripped(tmp_path, source, monke
 
     calls = []
     order = threading.Lock()
+    second_started = threading.Event()
 
     def fake_supervise(spec, cwd=None, env=None, cancel=None):
         with order:
             calls.append(spec.run_id)
             first = len(calls) == 1
+        if not first:
+            second_started.set()
         run_dir = Path(spec.run_dir)
         run_dir.mkdir(parents=True)
         record = record_from_spec(spec)
-        if first:  # the first run ends quickly and is expensive
+        if first:  # the first run is expensive and ends as soon as the second is in flight
+            second_started.wait(15)  # on a slow machine it must not end before the second was admitted
             ledger_dispatch(run_dir / "usage.jsonl", "a", 1.0)
             ledger_response(run_dir / "usage.jsonl", "a", 1, 1, 1.0)
             record.status = record.verdict = "PASS"

@@ -46,8 +46,10 @@ def processes_of(folder: Path, records: list[RunRecord]) -> tuple[list[psutil.Pr
         worker = psutil.Process(json.loads((folder / record.run_id / "worker.json").read_text())["pid"])
         processes += [worker] + worker.children(recursive=True)
         mes = psutil.Process(record.progress["mes"]["pid"])
-        connections = getattr(mes, "net_connections", None) or mes.connections
-        ports += [c.laddr.port for c in connections(kind="tcp") if c.status == psutil.CONN_LISTEN]
+        # In a Windows virtual environment this is the launcher; the interpreter that listens is its child.
+        for process in [mes] + mes.children(recursive=True):
+            connections = getattr(process, "net_connections", None) or process.connections
+            ports += [c.laddr.port for c in connections(kind="tcp") if c.status == psutil.CONN_LISTEN]
     assert len(ports) == len(records)
     return processes, ports
 
