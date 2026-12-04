@@ -88,4 +88,18 @@ Measured on the machine above; details in `speed.json`.
 | Agent run, act plus judge | under 45 s | 9.6 s and 10.2 s | median of completed runs | 3 |
 | Full benchmark of 90 runs | under 20 min | 4 min 9 s | one measurement | 3 |
 
-Not measured on Windows.
+### On Windows
+
+The three targets that need no model were also measured on Windows, on a machine that GitHub
+provides for CI (`windows-latest`, Python 3.11.9), on 2026-12-04 with
+`python -m src.harness.measure_speed`. Raw result: `speed_windows_runner.json`.
+
+| Item | Target | Measured | Statistic | Runs in parallel |
+|---|---|---|---|---|
+| Mini MES page (`/inventory`, `/issue`) | under 50 ms | 2.1 ms | median of 50 requests | 1 |
+| Run start-up | under 3 s | 1.45 s | median of 30 baseline runs | 1 |
+| Baseline run, end to end | under 5 s | 2.18 s | median of 30 runs | 1 |
+
+The agent run and the full benchmark need the real model and were measured on the Mac only.
+A measurement on the team's Windows laptop is part of
+[the final check](../../windows_final_check.md).

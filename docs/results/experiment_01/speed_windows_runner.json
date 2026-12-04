@@ -1,0 +1,40 @@
+{
+  "measured_at": "2026-12-04T18:18:17+00:00",
+  "operating_system": "Windows 10 (AMD64)",
+  "python": "3.11.9",
+  "concurrency": 1,
+  "statistic": "median",
+  "target_ms": 50.0,
+  "pages": [
+    {
+      "page": "/inventory",
+      "requests": 50,
+      "warm_up": 5,
+      "median_ms": 2.13,
+      "mean_ms": 2.17,
+      "p95_ms": 2.35,
+      "max_ms": 3.22
+    },
+    {
+      "page": "/issue",
+      "requests": 50,
+      "warm_up": 5,
+      "median_ms": 2.1,
+      "mean_ms": 2.13,
+      "p95_ms": 2.37,
+      "max_ms": 2.39
+    }
+  ],
+  "target_met": true,
+  "runs": {
+    "runs": 30,
+    "concurrency": 1,
+    "statistic": "median",
+    "startup_s": 1.453,
+    "startup_max_s": 1.5,
+    "startup_target_s": 3.0,
+    "baseline_end_to_end_s": 2.18,
+    "baseline_max_s": 2.313,
+    "baseline_target_s": 5.0
+  }
+}
