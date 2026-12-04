@@ -196,3 +196,25 @@ def test_ctrl_c_in_a_terminal_cancels_the_runs_instead_of_crashing_them(tmp_path
     for record in acting:
         assert read_json(folder / record.run_id / RUN_FILE)["status"] == "cancelled"
     assert read_json(folder / PROGRESS_FILE)["status"] == "stopped"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Ctrl+Break is a Windows console event")
+def test_ctrl_break_on_windows_cancels_the_runs_instead_of_crashing_them(tmp_path):
+    folder = tmp_path / "exp"
+    hooks = json.dumps({"spec": HANG})
+    command = [sys.executable, "-m", "src.benchmark.runner", "--output-dir", str(folder), "--fake-llm", str(FAKE_FIXTURES),
+               "--approaches", "playwright_baseline", "--scenarios", "SP-03", "--repeats", "1", "--test-hooks", hooks]
+    runner = subprocess.Popen(command, cwd=ROOT, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        acting = wait_for_acting_workers(folder, 2)
+        processes, ports = processes_of(folder, acting)
+        runner.send_signal(signal.CTRL_BREAK_EVENT)  # reaches the runner's group; each worker has its own
+        assert runner.wait(timeout=60) == 1
+        assert_nothing_left(processes, ports)
+        for record in acting:
+            assert read_json(folder / record.run_id / RUN_FILE)["status"] == "cancelled"
+        assert read_json(folder / PROGRESS_FILE)["status"] == "stopped"
+    finally:
+        if runner.poll() is None:
+            runner.kill()

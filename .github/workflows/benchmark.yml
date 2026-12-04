@@ -26,3 +26,34 @@ jobs:
         run: python -m playwright install chromium
       - run: python -m src.main
       - run: python -m pytest
+      - name: Measure the speed targets that need no model (for information)
+        continue-on-error: true
+        run: python -m src.harness.measure_speed --output reports/speed/speed.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-${{ matrix.os }}
+          path: reports/speed/speed.json
+          if-no-files-found: ignore
+
+  # The setup of the README on Windows, word for word: in a virtual environment python.exe is a
+  # launcher that starts the real interpreter as its child, which matters for stopping runs.
+  windows-venv:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Setup as in the README
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\Activate.ps1
+          python -m pip install -r requirements.txt
+          python -m playwright install chromium
+      - name: Tests inside the virtual environment
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\Activate.ps1
+          python -m pytest
