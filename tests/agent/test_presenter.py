@@ -28,7 +28,7 @@ def view(observation):
 
 
 def events(folder):
-    return [json.loads(line) for line in (folder / pr.LIVE_DIR / pr.EVENTS_FILE).read_text().splitlines()]
+    return [json.loads(line) for line in (folder / pr.LIVE_DIR / pr.EVENTS_FILE).read_text(encoding="utf-8").splitlines()]
 
 
 def test_the_agent_sees_the_same_page_with_and_without_the_demo(page, mes, tmp_path):

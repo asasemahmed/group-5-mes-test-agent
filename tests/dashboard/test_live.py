@@ -24,7 +24,7 @@ def reports(tmp_path):
     events = [{"type": "start", "at": 1.0, "scenario": "SP-03", "instruction": "Issue 2 conveyor belts"},
               {"type": "thinking", "at": 2.0, "step": 1, "attempt": 1, "page": {"title": "Home · Mini MES"}},
               {"type": "action", "at": 3.0, "step": 1, "attempt": 1, "thought": "open the form", "action": "click"}]
-    (run / LIVE_DIR / EVENTS_FILE).write_text("".join(json.dumps(e) + "\n" for e in events) + '{"cut off')
+    (run / LIVE_DIR / EVENTS_FILE).write_text("".join(json.dumps(e) + "\n" for e in events) + '{"cut off', encoding="utf-8")
     (run / LIVE_DIR / FRAME_FILE).write_bytes(JPEG)
     (tmp_path / "reports" / "adhoc" / "old-run").mkdir()
     (tmp_path / "reports" / "adhoc" / "old-run" / "run.json").write_text(json.dumps({"run_id": "old-run", "progress": {"phase": "done"}}))
