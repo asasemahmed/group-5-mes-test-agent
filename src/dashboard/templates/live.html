@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live · {{ run.scenario_id if run and run.scenario_id else 'run' }} · MES test bench</title>
+  <link rel="stylesheet" href="/static/live.css">
+</head>
+<body>
+<div class="stage" id="stage" data-path="{{ path }}">
+  <header class="bar">
+    <span class="lamp" id="lamp" data-state="running" role="img" aria-label="Run status"></span>
+    <div class="task">
+      <span class="scenario" id="scenario">{{ run.scenario_id if run and run.scenario_id else '' }}</span>
+      <span class="instruction" id="instruction">Starting the run</span>
+    </div>
+    <ul class="chips" id="chips" aria-label="Run settings"></ul>
+    <span class="clock" id="clock" aria-label="Time since the start">0:00</span>
+    {% if is_job %}
+    <form method="post" action="/jobs/stop" class="stop" id="stop">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="path" value="{{ path }}">
+      <button type="submit">Stop</button>
+    </form>
+    {% endif %}
+    <nav class="links"><a href="/runs/{{ path | urlencode }}">Details</a><a href="/">Test bench</a></nav>
+  </header>
+
+  <main class="floor">
+    <section class="view" aria-label="The agent's browser, live">
+      <div class="window">
+        <div class="window-bar">
+          <span class="addr" id="addr">Mini MES</span>
+          <span class="live" id="live-flag">Live</span>
+        </div>
+        <div class="screen">
+          <img id="frame" alt="Live picture of the browser the agent works in" hidden>
+          <p class="waiting" id="waiting">The browser is starting.</p>
+        </div>
+      </div>
+    </section>
+
+    <aside class="log" aria-label="What the agent does">
+      <div class="log-head">
+        <h1>Run log</h1>
+        <span id="progress"></span>
+      </div>
+      <ol class="messages" id="messages" aria-live="polite"></ol>
+    </aside>
+  </main>
+</div>
+<script src="/static/live.js"></script>
+</body>
+</html>

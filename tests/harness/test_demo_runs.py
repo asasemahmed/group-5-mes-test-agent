@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from src.agent.presenter import EVENTS_FILE, FRAME_FILE, LIVE_DIR
 from src.config import ROOT
 from src.dashboard.jobs import DEMO_REPLAY_DIR, FAKE_DIR, JobManager
 from src.harness.records import read_jsonl
@@ -36,6 +37,15 @@ def test_a_demo_of_the_agent_gives_the_same_run(tmp_path):
     assert [s["fields"] for s in demo.evidence["submissions"]] == [s["fields"] for s in normal.evidence["submissions"]]
     assert any(note.startswith("demo:") for note in demo.notes) and not any(n.startswith("demo:") for n in normal.notes)
 
+    live = tmp_path / "demo" / LIVE_DIR
+    kinds = [e["type"] for e in read_jsonl(live / EVENTS_FILE)]
+    assert kinds[0] == "start" and kinds[-2:] == ["judging", "finished"]
+    assert kinds.count("action") == 6 and kinds.count("done") == 1 and kinds.count("thinking") == 7
+    start = read_jsonl(live / EVENTS_FILE)[0]
+    assert (start["scenario"], start["replay"], start["instruction"].startswith("Issue 2 conveyor belts")) == ("SP-03", True, True)
+    assert (live / FRAME_FILE).read_bytes()[:2] == b"\xff\xd8"   # the last live picture, a JPEG
+    assert not (tmp_path / "normal" / LIVE_DIR).exists()
+
 
 def test_a_demo_of_the_baseline_gives_the_same_verdict(tmp_path):
     normal = run(tmp_path, "normal", "playwright_baseline", False)
@@ -56,7 +66,7 @@ def test_the_dashboard_starts_a_demo_with_the_replay_when_offline(tmp_path, monk
     monkeypatch.setattr(jobs, "_spawn", lambda kind, folder, command: started.append(command))
     jobs.start_run("SP-03", "agent_with_verification", defect=True, fake=fake, demo=True)
     command = started[0]
-    assert "--demo" in command
+    assert "--demo" in command and "--headed" not in command   # watched on the stage page, no extra window
     script = command[command.index("--fake-llm") + 1] if "--fake-llm" in command else None
     assert (script == str(DEMO_REPLAY_DIR / "SP-03.json")) if expected == "replay" else script is None
     jobs.start_run("SP-01", "agent_with_verification", defect=True, fake=True, demo=True)  # no replay: the test script

@@ -24,6 +24,7 @@
   </form>
   {% endif %}
 
+  {% if run and run.live %}<p><a class="button" href="/live/{{ path | urlencode }}">Watch on the live stage</a></p>{% endif %}
   <p id="now" class="now" hidden><span class="muted" id="now-step"></span> <span id="now-thought"></span> <code id="now-action"></code></p>
 
   <div class="run-grid">

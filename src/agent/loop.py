@@ -96,7 +96,8 @@ def run_agent(test_case: str, part_id: str, page, planner, observer, actuator, r
             if step is not None:
                 submissions_before = len(recorder.submissions)
                 if presenter:
-                    presenter.action(step_number, step, _element_name(observation, step.element).strip().strip('"'))
+                    presenter.action(step_number, step, _element_name(observation, step.element).strip().strip('"'),
+                                     attempt=attempt)
                 try:
                     result = actuator.execute(step)
                     history.append(f"{step.describe()}{_element_name(observation, step.element)} -> {result.description}")

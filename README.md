@@ -182,9 +182,9 @@ python -m src.agent.runner --scenario SP-03 --approach playwright_baseline --def
 python -m src.agent.runner --scenario SP-03 --approach agent_with_verification --defect on --headed
 ```
 
-To watch a run in a browser window, slowed down and with the agent's thoughts on the page, add
-`--demo` (or tick "Demo" in the dashboard). How to show it in a presentation:
-[docs/demo.md](docs/demo.md).
+To watch a run live, add `--demo` (or tick "Demo" in the dashboard): the dashboard's stage page
+shows the agent's browser as video, with the agent's cursor, next to a log of its thoughts,
+actions and the verdict. How to show it in a presentation: [docs/demo.md](docs/demo.md).
 
 **3. Run a benchmark** of all 90 runs:
 

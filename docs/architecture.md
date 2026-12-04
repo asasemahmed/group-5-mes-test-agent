@@ -86,11 +86,12 @@ A failed step is retried up to `max_retries` times with a short fixed error mess
 (`self_correction.py`). If a step failed after the form had already left the browser, it is not
 retried; the model is told that the form was submitted.
 
-In a demo (`--demo`, never in a benchmark) the browser window is visible and `presenter.py`
-draws the agent's thought and an orange box around the target element on the page, waits so
-people can follow, and shows a result card at the end. It removes its drawing before every
-observation and every action, so the model sees the same page as in any other run
-([demo.md](demo.md)).
+In a demo (`--demo`, never in a benchmark) `presenter.py` slows the run down and draws the
+agent's cursor on the page: it glides to the target element, marks it and clicks with a ripple.
+It removes its drawing before every observation and every action, so the model sees the same
+page as in any other run. The worker also writes `live/frame.jpg` (Chromium's screencast) and
+`live/events.jsonl` (thoughts, actions, verdict); the dashboard's stage page `/live/<run>`
+plays them as video next to a log of the run ([demo.md](demo.md)).
 
 The system prompt is generic: action format, claim list and the business rules in plain
 language. It contains no part ids, page names or navigation hints. The only scenario-specific

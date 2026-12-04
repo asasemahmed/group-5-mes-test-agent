@@ -4,12 +4,14 @@ It reads the files under reports/ and has no database of its own. Pages are rend
 server; a small script polls once a second while something is running.
 """
 
+import asyncio
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Undefined
@@ -23,6 +25,7 @@ from src.harness.spec import APPROACHES
 from src.scenarios import load_dev, load_scored
 
 HERE = Path(__file__).resolve().parent
+FRAME_WAIT_S = 2.0   # a request for the next live picture waits this long for one
 APPROACH_NAMES = {"playwright_baseline": "Playwright baseline", "pure_agent": "Pure agent",
                   "agent_with_verification": "Agent with verification"}
 CLASS_NAMES = {"detected": "Detected", "unconfirmed": "Unconfirmed", "missed": "Missed", "false_alarm": "False alarm",
@@ -150,6 +153,39 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
         return page(request, "run.html", run=run, path=path, is_job=is_job(path),
                     failure=None if run or is_job(path) else store.log_tail(path))
 
+    @app.get("/live/{path:path}", response_class=HTMLResponse)
+    def live_page(request: Request, path: str):
+        """The stage: the agent's browser as live video, and its steps as a log."""
+        try:
+            run = store.run(path)
+            folder = store.resolve(path)
+        except OutsideReports:
+            return outside()
+        if run is None and not folder.is_dir():
+            return PlainTextResponse("run not found", status_code=404)
+        return page(request, "live.html", run=run, path=path, is_job=is_job(path))
+
+    @app.get("/live-frame/{path:path}")
+    async def live_frame(path: str, after: str = "0"):
+        """The run's latest picture once it is newer than `after`; 204 if none came within FRAME_WAIT_S."""
+        try:
+            frame = store.frame_path(path)
+            seen = int(after) if after.isdigit() else 0
+        except OutsideReports:
+            return outside()
+        deadline = time.monotonic() + FRAME_WAIT_S
+        while True:
+            try:
+                version = frame.stat().st_mtime_ns
+                if version > seen:
+                    return Response(frame.read_bytes(), media_type="image/jpeg",
+                                    headers={"Cache-Control": "no-store", "X-Frame-Version": str(version)})
+            except OSError:
+                pass  # not there yet, or being replaced this very moment
+            if time.monotonic() > deadline:
+                return Response(status_code=204, headers={"Cache-Control": "no-store"})
+            await asyncio.sleep(0.04)
+
     @app.get("/experiments/{path:path}", response_class=HTMLResponse)
     def results_page(request: Request, path: str):
         try:
@@ -193,6 +229,13 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
             run.update(phase="not started", finished=True)  # its job ended before the run began
         return run
 
+    @app.get("/api/live/{path:path}")
+    def api_live(path: str):
+        response = api_run(path)
+        if not isinstance(response, dict):
+            return response  # refused or not found
+        return response | store.live(path)
+
     @app.get("/api/experiments/{path:path}")
     def api_experiment(path: str):
         try:
@@ -222,7 +265,7 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
                                  demo=bool(demo))
         except JobRefused as error:
             return home_page(request, error=str(error), status_code=409)
-        return RedirectResponse(f"/runs/{quote(job.path)}", status_code=303)
+        return RedirectResponse(f"/{'live' if demo else 'runs'}/{quote(job.path)}", status_code=303)
 
     @app.post("/jobs/benchmark")
     def start_benchmark(request: Request, token_field: str | None = Form(None, alias="token"),

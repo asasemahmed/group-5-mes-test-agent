@@ -10,6 +10,7 @@ import csv
 import json
 from pathlib import Path
 
+from src.agent.presenter import EVENTS_FILE, FRAME_FILE, LIVE_DIR
 from src.benchmark.manifest import MANIFEST_FILE
 from src.harness.proctree import is_same_process
 from src.harness.records import RUN_FILE, STATUS_CANCELLED, TRACE_FILE, VERDICTS, read_jsonl
@@ -127,9 +128,25 @@ class Store:
             "calls": usage.get("calls") or 0, "cost_usd": _number(usage.get("cost_usd")),
             "notes": [str(n).splitlines()[0] if str(n).strip() else "" for n in notes],
             "started_at": record.get("started_at"), "finished_at": record.get("finished_at"),
+            "live": (folder / LIVE_DIR).is_dir(),
             # "running" is a status too: a run is over only with a verdict, a cancellation or its last save
             "finished": progress.get("phase") == "done" or status in VERDICTS or status == STATUS_CANCELLED,
         }
+
+    def live(self, relative: str) -> dict:
+        """What a demo run wrote for the stage page: its events and the version of its latest picture."""
+        folder = self.resolve(relative) / LIVE_DIR
+        events = [e for e in read_jsonl(folder / EVENTS_FILE) if isinstance(e, dict)] if folder.is_dir() else []
+        return {"events": events, "frame_version": self.frame_version(relative)}
+
+    def frame_path(self, relative: str) -> Path:
+        return self.resolve(relative) / LIVE_DIR / FRAME_FILE
+
+    def frame_version(self, relative: str) -> str | None:
+        try:
+            return str(self.frame_path(relative).stat().st_mtime_ns)
+        except OSError:
+            return None
 
     def single_runs(self, limit: int = 15) -> list[dict]:
         folder = self.root / "adhoc"
