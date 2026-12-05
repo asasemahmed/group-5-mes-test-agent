@@ -261,7 +261,8 @@
         if (!run) { setTimeout(poll, 2000); return; }
         header(run);
         render(messages(run));
-        state.finished = !!run.finished && !run.job_running;
+        // The verdict comes a moment before the run's last save (cost, time): keep asking until then.
+        state.finished = run.phase === "done" || run.phase === "not started";
         if (!state.finished) setTimeout(poll, 400);
       })
       .catch(function () { setTimeout(poll, 2000); });
