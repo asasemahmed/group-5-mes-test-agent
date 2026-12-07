@@ -1,0 +1,23 @@
+# Demo scenarios: longer workflows to show the agent at work (docs/demo.md). NOT scored and
+# never part of a benchmark; the agent's prompt was not tuned on them. The oracle judges them
+# with the same rules as every other run. The task is one path in which every next step
+# follows from the page the agent is on: the agent keeps no notes between steps, and a task
+# that asks it to collect facts on several pages first made it go in circles (2026-12-07).
+- id: DEMO-01
+  name: Planner Issues Belts and Cross-Checks
+  defect: DEF-03
+  precondition: Conveyor belt BELT-010 has 10 pieces in stock. Repair line 3 has an open maintenance job for a belt replacement.
+  instruction: >-
+    Act as the maintenance planner for repair line 3. Open the work orders, open the job for
+    repair line 3 and check that it is open. Use the button on that job's page to issue 2
+    conveyor belts (BELT-010) to it. Then check the result in four places, in this order: the
+    stock balance in the inventory, the entry in the movement log, the detail page of BELT-010,
+    and the list of parts issued on the job's page. Report whether all four agree with the issue.
+  action:
+    type: issue
+    part_id: BELT-010
+    qty: 2
+    work_order_id: WO-2026-0903
+  expected:
+    issue_accepted: true
+    stock_after: 8

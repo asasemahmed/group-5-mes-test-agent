@@ -37,6 +37,7 @@
         <select name="scenario">
           <optgroup label="Scored">{% for s in scored_ids %}<option>{{ s }}</option>{% endfor %}</optgroup>
           <optgroup label="Development">{% for s in dev_ids %}<option>{{ s }}</option>{% endfor %}</optgroup>
+          <optgroup label="Demo (longer workflow)">{% for s in demo_ids %}<option>{{ s }}</option>{% endfor %}</optgroup>
         </select>
       </label>
       <label>Approach

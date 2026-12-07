@@ -121,6 +121,8 @@ class JobManager:
                   demo: bool = False) -> Job:
         if approach not in APPROACHES:
             raise JobRefused(f"unknown approach {approach!r}")
+        if scenario_set == "demo" and approach == "playwright_baseline":
+            raise JobRefused("the demo scenarios have no Playwright script; choose an agent approach")
         with self._lock:
             self._busy()
             state = "defect" if defect else "clean"
@@ -131,7 +133,7 @@ class JobManager:
                 command.append("--demo")
             if fake and approach != "playwright_baseline":
                 replay = DEMO_REPLAY_DIR / f"{scenario}.json"
-                script = replay if demo and replay.is_file() else self.fake_dir / f"{scenario}.json"
+                script = replay if (demo or scenario_set == "demo") and replay.is_file() else self.fake_dir / f"{scenario}.json"
                 if not script.is_file():
                     raise JobRefused(f"there are no scripted replies for {scenario}")
                 command += ["--fake-llm", str(script)]

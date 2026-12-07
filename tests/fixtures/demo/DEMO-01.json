@@ -1,0 +1,16 @@
+[
+  {"thought": "First I open the work orders to find the job for repair line 3.", "action": "click", "element_name": "Work orders"},
+  {"thought": "WO-2026-0903 is the belt replacement on repair line 3.", "action": "click", "element_name": "WO-2026-0903"},
+  {"thought": "The job is open; its own button (element 7, not the menu) opens the issue form for it.", "action": "click", "element": 7},
+  {"action": "select", "element_name": "Spare part", "value": "BELT-010 Conveyor Timing Belt Neoprene"},
+  {"action": "type", "element_name": "Quantity", "value": "2"},
+  {"action": "click", "element_name": "Issue part"},
+  {"thought": "Accepted. First check: the inventory.", "action": "click", "element_name": "Go to inventory"},
+  {"thought": "Second check: the movement log.", "action": "click", "element_name": "Movements"},
+  {"thought": "One movement of 2. Third check: the part page.", "action": "click", "element_name": "Inventory"},
+  {"action": "click", "element_name": "BELT-010"},
+  {"thought": "Fourth check: the job's page.", "action": "click", "element_name": "Work orders"},
+  {"action": "click", "element_name": "WO-2026-0903"},
+  {"action": "done", "verdict": "FAIL", "claim": "wrong_balance", "observed_stock": 6,
+   "summary": "The log and the job show one issue of 2, but the stock went from 10 to 6, not 8."}
+]

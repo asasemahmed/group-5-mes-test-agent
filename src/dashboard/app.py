@@ -22,7 +22,7 @@ from src.dashboard.security import RESPONSE_HEADERS, TOKEN_HEADER, host_allowed,
 from src.dashboard.store import OutsideReports, Store
 from src.harness.records import utc_now
 from src.harness.spec import APPROACHES
-from src.scenarios import load_dev, load_scored
+from src.scenarios import load_demo, load_dev, load_scored, load_set, set_of
 
 HERE = Path(__file__).resolve().parent
 FRAME_WAIT_S = 2.0   # a request for the next live picture waits this long for one
@@ -104,7 +104,7 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
 
     def home_page(request: Request, error: str | None = None, status_code: int = 200) -> HTMLResponse:
         return page(request, "home.html", status_code=status_code, error=error, approaches=APPROACHES,
-                    scored_ids=sorted(load_scored()), dev_ids=sorted(load_dev()),
+                    scored_ids=sorted(load_scored()), dev_ids=sorted(load_dev()), demo_ids=sorted(load_demo()),
                     runs=store.single_runs(), experiments=store.experiments())
 
     def is_job(path: str, job: dict | None = None) -> bool:
@@ -256,9 +256,8 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
                   fake: str | None = Form(None), demo: str | None = Form(None)):
         if (refused := checked(request, token_field)) is not None:
             return refused
-        scenario_set = "dev" if scenario.startswith("DEV-") else "scored"
-        known = load_dev() if scenario_set == "dev" else load_scored()
-        if scenario not in known:
+        scenario_set = set_of(scenario)
+        if scenario not in load_set(scenario_set):
             return home_page(request, error=f"unknown scenario {scenario!r}", status_code=400)
         try:
             job = jobs.start_run(scenario, approach, defect=bool(defect), fake=bool(fake), scenario_set=scenario_set,

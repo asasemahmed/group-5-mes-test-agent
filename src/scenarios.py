@@ -1,8 +1,9 @@
 """Test scenarios (design sections 6.1 and 8).
 
 Scored scenarios (SP-01..03) produce the published numbers. Development scenarios
-(DEV-01..03) are only for tuning the agent. They are different types, so one can
-never be passed where the other is expected by mistake.
+(DEV-01..03) are only for tuning the agent. Demo scenarios (DEMO-..) are longer workflows
+to show the agent at work; they are never scored. They are different types, so one can
+never be passed where another is expected by mistake.
 
 A tester gets only `public_text()`: the precondition and the instruction.
 """
@@ -15,6 +16,7 @@ from src.config import ROOT
 
 SCORED_PATH = ROOT / "tests" / "agent_tests" / "test_scenarios.yaml"
 DEV_PATH = ROOT / "tests" / "agent_tests" / "dev_scenarios.yaml"
+DEMO_PATH = ROOT / "data" / "demo" / "scenarios.yaml"
 DEFECTS_PATH = ROOT / "data" / "injected_defects.yaml"
 
 ISSUE = "issue"
@@ -56,6 +58,10 @@ class DevScenario(Scenario):
     pass
 
 
+class DemoScenario(Scenario):
+    pass
+
+
 def _load(path, cls, defect_for) -> dict[str, Scenario]:
     scenarios = {}
     for entry in yaml.safe_load(path.read_text(encoding="utf-8")):
@@ -81,3 +87,22 @@ def load_scored() -> dict[str, ScoredScenario]:
 
 def load_dev() -> dict[str, DevScenario]:
     return _load(DEV_PATH, DevScenario, lambda entry: entry["defect"])
+
+
+def load_demo() -> dict[str, DemoScenario]:
+    return _load(DEMO_PATH, DemoScenario, lambda entry: entry["defect"])
+
+
+SETS = {"scored": load_scored, "dev": load_dev, "demo": load_demo}
+
+
+def load_set(name: str) -> dict[str, Scenario]:
+    """The scenarios of one set: "scored", "dev" or "demo"."""
+    if name not in SETS:
+        raise ValueError(f"unknown scenario set {name!r}")
+    return SETS[name]()
+
+
+def set_of(scenario_id: str) -> str:
+    """The set a scenario id belongs to, by its prefix."""
+    return "demo" if scenario_id.startswith("DEMO-") else "dev" if scenario_id.startswith("DEV-") else "scored"

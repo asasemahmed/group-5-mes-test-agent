@@ -5,6 +5,7 @@ Usage:
     python -m src.agent.runner --set dev --scenario DEV-02 --approach pure_agent --defect off
     python -m src.agent.runner --scenario SP-03 --approach pure_agent --fake-llm tests/fixtures/fake_llm/SP-03.json
     python -m src.agent.runner --scenario SP-03 --defect on --demo        (watch it live: see docs/demo.md)
+    python -m src.agent.runner --scenario DEMO-01 --defect on --demo      (a longer workflow, for a demo)
 
 The run folder is reports/adhoc/<run id>/ (run.json, trace.jsonl, usage.jsonl, screenshots).
 """
@@ -19,14 +20,20 @@ from src.config import ROOT
 from src.harness.proctree import watch_owner
 from src.harness.spec import APPROACHES, RunSpec
 from src.harness.supervisor import supervise
+from src.scenarios import SETS, set_of
+
+# A demo scenario is a longer workflow: more steps, more time and room for longer answers than a
+# scored test. 600 tokens cut off some answers on longer pages (docs/results/experiment_01).
+DEMO_LIMITS = {"tester_timeout_s": 300.0, "agent_max_steps": 30, "llm_max_tokens": 1500}
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m src.agent.runner", description="Run one test of the mini MES.")
-    parser.add_argument("--scenario", required=True, help="scenario id, e.g. SP-03 or DEV-02")
+    parser.add_argument("--scenario", required=True, help="scenario id, e.g. SP-03, DEV-02 or DEMO-01")
     parser.add_argument("--approach", default="agent_with_verification", choices=APPROACHES)
     parser.add_argument("--defect", default="off", choices=["on", "off"], help="switch the scenario's defect on")
-    parser.add_argument("--set", dest="scenario_set", default="scored", choices=["scored", "dev"])
+    parser.add_argument("--set", dest="scenario_set", choices=list(SETS),
+                        help="scenario set (default: from the id: SP- scored, DEV- dev, DEMO- demo)")
     parser.add_argument("--fake-llm", help="scripted replies instead of the real model (offline)")
     parser.add_argument("--headed", action="store_true", help="show the browser window")
     parser.add_argument("--demo", action="store_true",
@@ -34,6 +41,10 @@ def main(argv: list[str] | None = None) -> int:
                              "in a browser window)")
     parser.add_argument("--run-dir", help="run folder (default: reports/adhoc/<run id>); its name is the run id")
     args = parser.parse_args(argv)
+    scenario_set = args.scenario_set or set_of(args.scenario)
+    if scenario_set == "demo" and args.approach == "playwright_baseline":
+        print("refused: the demo scenarios have no Playwright script; choose an agent approach", file=sys.stderr)
+        return 2
 
     state = "defect" if args.defect == "on" else "clean"
     if args.run_dir:
@@ -43,8 +54,8 @@ def main(argv: list[str] | None = None) -> int:
         run_id = f"{args.scenario}-{args.approach}-{state}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
         run_dir = ROOT / "reports" / "adhoc" / run_id
     spec = RunSpec(run_id=run_id, scenario_id=args.scenario, approach=args.approach, defect_state=state,
-                   run_dir=str(run_dir), scenario_set=args.scenario_set, headless=not args.headed, demo=args.demo,
-                   fake_llm=args.fake_llm)
+                   run_dir=str(run_dir), scenario_set=scenario_set, headless=not args.headed, demo=args.demo,
+                   fake_llm=args.fake_llm, **(DEMO_LIMITS if scenario_set == "demo" else {}))
     cancel = threading.Event()  # started from the dashboard: cancel when the dashboard is gone
     if args.demo:
         stage = "/".join(run_dir.resolve().relative_to((ROOT / "reports").resolve()).parts) \

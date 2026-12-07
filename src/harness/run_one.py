@@ -34,7 +34,7 @@ from src.harness.records import TRACE_FILE, USAGE_FILE, PhaseTimer, RunRecord, a
 from src.harness.spec import RunSpec
 from src.oracle.facts import collect
 from src.oracle.verdict import evaluate
-from src.scenarios import load_dev, load_scored
+from src.scenarios import load_set
 
 WORKER_FILE = "worker.json"
 REGISTRATION_TIMEOUT_S = 15.0
@@ -111,7 +111,8 @@ def make_client(spec: RunSpec, run_dir: Path):
     from src.llm.client import ChatClient
 
     settings = load_settings()
-    return ChatClient(settings.openrouter_api_key, spec.model or settings.llm_model, ledger_path=ledger,
+    limit = {"max_tokens": spec.llm_max_tokens} if spec.llm_max_tokens else {}
+    return ChatClient(settings.openrouter_api_key, spec.model or settings.llm_model, ledger_path=ledger, **limit,
                       temperature=settings.llm_temperature, price_input_per_mtok=settings.llm_price_input_per_mtok,
                       price_output_per_mtok=settings.llm_price_output_per_mtok)
 
@@ -181,7 +182,7 @@ JUDGES = {"playwright_baseline": "script", "pure_agent": "model", "agent_with_ve
 def run(run_dir: Path) -> RunRecord:
     spec = RunSpec.load(run_dir)
     wait_for_registration(run_dir)
-    scenario = (load_scored() if spec.scenario_set == "scored" else load_dev())[spec.scenario_id]
+    scenario = load_set(spec.scenario_set)[spec.scenario_id]
     defects = {scenario.defect_id} if spec.defect_state == "defect" else set()
 
     record = RunRecord(run_id=spec.run_id, experiment_id=spec.experiment_id, scenario_id=spec.scenario_id,

@@ -18,7 +18,7 @@ class RunSpec:
     run_dir: str
     experiment_id: str = "adhoc"
     repeat: int = 1
-    scenario_set: str = "scored"            # "scored" or "dev"
+    scenario_set: str = "scored"            # "scored", "dev" or "demo"
     tester_timeout_s: float = 180.0         # design 6.2: RUN_TIMEOUT_S
     judge_timeout_s: float = 20.0
     facts_timeout_s: float = 20.0
@@ -32,6 +32,7 @@ class RunSpec:
     observation_mode: str | None = None
     max_agent_retries: int | None = None    # pure_agent always uses 0
     agent_max_steps: int | None = None
+    llm_max_tokens: int | None = None       # longest answer the model may give; None: the client's 600
     fake_llm: str | None = None             # path to a scripted reply file instead of the real model
     test_hooks: dict = field(default_factory=dict)   # only used by the harness tests
 

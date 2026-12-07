@@ -29,7 +29,7 @@ from src.harness.records import (STATUS_CANCELLED, USAGE_FILE, RunRecord, summar
                                  write_json_atomic)
 from src.harness.run_one import WORKER_FILE
 from src.harness.spec import SPEC_FILE, RunSpec
-from src.scenarios import load_dev, load_scored
+from src.scenarios import load_set
 
 ACT_GRACE_S = 5.0
 POLL_S = 0.2
@@ -75,7 +75,7 @@ def record_from_spec(spec: RunSpec) -> RunRecord:
     defect_id = None
     if spec.defect_state == "defect":
         try:
-            scenarios = load_scored() if spec.scenario_set == "scored" else load_dev()
+            scenarios = load_set(spec.scenario_set)
             defect_id = scenarios[spec.scenario_id].defect_id
         except Exception:  # noqa: BLE001 - an unknown scenario is the worker's error to report
             pass
