@@ -27,25 +27,53 @@ python -m src.dashboard
 
 Open http://127.0.0.1:8000 and make the browser full screen. In "Single run":
 
-- Scenario `SP-03`, approach `Agent with verification`.
+- Scenario **`DEMO-01`** (under "Demo (longer workflow)") for the full demo, about 1.5 minutes
+  and 12 steps, or `SP-03` for a short one, about 45 seconds.
+- Approach `Agent with verification`.
 - Tick "Defect on" and "Demo".
-- **Live** (needs internet, about 45 seconds, about $0.002): untick "Scripted replies", press
-  "Start run" and confirm the question about the cost.
-- **Offline** (no internet, free): leave "Scripted replies" ticked. For SP-03 this replays the
-  real answers the model gave in a live run on 2026-12-04; the stage says "Replay of recorded
-  answers".
+- **Live** (needs internet; about $0.006 for DEMO-01, $0.002 for SP-03): untick "Scripted
+  replies", press "Start run" and confirm the question about the cost.
+- **Offline** (no internet, free): leave "Scripted replies" ticked. This replays the real
+  answers the model gave in a live run (DEMO-01 on 2026-12-07, SP-03 on 2026-12-04); the stage
+  says "Replay of recorded answers".
 
 The dashboard opens the stage by itself. A run started from a terminal can be watched there too;
 the command prints the link:
 
 ```bash
-python -m src.agent.runner --scenario SP-03 --approach agent_with_verification --defect on --demo
+python -m src.agent.runner --scenario DEMO-01 --approach agent_with_verification --defect on --demo
 ```
 
-Add `--headed` to see the browser window as well, and
-`--fake-llm data/demo/SP-03.json` for the offline replay.
+Add `--headed` to see the browser window as well, and `--fake-llm data/demo/DEMO-01.json` for
+the offline replay.
 
-## What happens, and what to say
+Recordings of both live demos are kept as videos in `reports/demo-video/` on the laptop that
+made them (not in git): a fallback if nothing else works.
+
+## The longer test, DEMO-01
+
+The agent gets this task (bug DEF-03 switched on: 4 belts leave the stock when 2 are issued):
+
+> Act as the maintenance planner for repair line 3. Open the work orders, open the job for
+> repair line 3 and check that it is open. Use the button on that job's page to issue 2 conveyor
+> belts (BELT-010) to it. Then check the result in four places, in this order: the stock balance
+> in the inventory, the entry in the movement log, the detail page of BELT-010, and the list of
+> parts issued on the job's page. Report whether all four agree with the issue.
+
+| On the stage | What to say |
+|---|---|
+| Work orders, then the job WO-2026-0903 | The agent finds the right job by itself from "repair line 3". |
+| The job's "Issue spare part" button, the form | The work order is already chosen; the agent picks the part and types 2. |
+| Inventory, movement log, part page, job page | It checks four places, like a careful planner would. |
+| "Says PASS" in the log | In the recorded run the model read 6 in stock, called it "10 minus 2", and in its summary even claimed it saw 8. A model judging its own work is not reliable. |
+| Oracle: "BELT-010 stock is 6, expected 8", red card FAIL | The oracle reads the database. The verdict is right although the model was wrong. |
+
+What the longer test also shows, if asked: the agent keeps no notes between steps, only its
+last actions. A first version of this task asked it to collect two facts on different pages
+before acting; it went back and forth between the two pages until its 30 steps ran out. That
+is a known weakness of agents without memory, and it is why the task is now one path.
+
+## The short test, SP-03
 
 The bug that is switched on (DEF-03) takes 4 belts from stock when 2 are issued.
 
@@ -65,8 +93,9 @@ the model was shown.
 
 - **The live model finds the bug itself** (it says FAIL): good as well. The model is not
   stable from run to run, which is why the oracle gives the verdict.
-- **No verdict** ("the test was not carried out"): the model's answer was not valid JSON. This
-  happened in 3 of 60 agent runs of the experiment. Start the offline demo.
+- **No verdict**: the model's answer could not be read. In the experiment this happened in 2 of
+  60 agent runs, both times because the answer was cut off at its length limit; DEMO-01 runs
+  allow longer answers. Start the offline demo.
 - **No internet, or the key does not work:** start the offline demo.
 - **Show the baseline as well:** the same with approach `Playwright baseline` and "Demo". The
   script is slowed down so it can be followed; it finds the bug with fixed selectors.

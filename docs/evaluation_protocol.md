@@ -184,6 +184,22 @@ dashboard is killed and cannot stop it any more. Runs started from a terminal, a
 experiment was, are not touched by this. The mini MES, the prompt and the observer are
 unchanged (tags `mes-v1` and `agent-v1`).
 
+### Found and changed on 2026-12-07
+
+- Cause of two runs without a verdict: the model's answer is limited to 600 tokens per
+  request. In `SP-03-pure_agent-defect-r3` and `SP-01-agent_with_verification-defect-r5` the
+  answer and its re-ask were both cut off before the JSON object (9 of 338 answers in the
+  experiment reached the limit). The published numbers are unchanged; see
+  [results/experiment_01/](results/experiment_01/README.md).
+- A third scenario set, `demo` (`data/demo/scenarios.yaml`), holds longer workflows to show the
+  agent at work. It is never scored and never part of a benchmark. Its runs get 30 steps,
+  300 seconds and 1500 tokens per answer; scored and development runs keep 20 steps,
+  180 seconds and 600 tokens.
+- The agent keeps no notes between steps, only its last actions. A first version of the demo
+  task, which asked it to collect two facts on different pages before acting, made it switch
+  between those pages until the step limit (30 steps). The task was rewritten as one path.
+  The scored tasks do not ask for this.
+
 ## Limitations
 
 - The system under test is our own mini MES on SQLite, not independent production software.

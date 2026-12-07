@@ -119,7 +119,8 @@ with GLM-5.3 Flash through OpenRouter, run on 2026-12-02 in one go, without huma
   reported was real.
 - The pure agent missed one defect: it read a stock of 6 after issuing 2 of 10 and called it
   correct. In the runs judged by the oracle no defect was missed.
-- Three agent runs ended without a verdict because the model's answer was not valid JSON.
+- Three agent runs ended without a verdict. In two, the model's answer was cut off at its
+  length limit before the JSON object (found later); in one, the answer was malformed.
 - The whole experiment took 4 minutes and cost $0.08.
 - With 15 defect runs per approach these numbers show a direction, not a statistically secured
   difference.
@@ -185,6 +186,8 @@ python -m src.agent.runner --scenario SP-03 --approach agent_with_verification -
 To watch a run live, add `--demo` (or tick "Demo" in the dashboard): the dashboard's stage page
 shows the agent's browser as video, with the agent's cursor, next to a log of its thoughts,
 actions and the verdict. How to show it in a presentation: [docs/demo.md](docs/demo.md).
+`DEMO-01` is a longer workflow made for demos (about 12 steps): find the job, issue from the
+job's page, then check the result in four places.
 
 **3. Run a benchmark** of all 90 runs:
 

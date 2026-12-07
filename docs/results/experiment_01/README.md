@@ -56,8 +56,8 @@ All four are runs with the defect switched on. No clean run failed in any approa
 |---|---|---|
 | `SP-03-pure_agent-defect-r4` | `PASS`, defect missed | The model opened the inventory, read the stock as 6 and reported it as correct: "BELT-010 now shows stock 6, which is exactly 10 minus the issued 2". The oracle found the wrong balance in the same run. |
 | `SP-03-pure_agent-defect-r5` | `AGENT_ERROR` | At step 5 the model put its action inside a second `action` object. That is not a valid answer; the pure agent has no step retry, so the run ended before the form was submitted. |
-| `SP-03-pure_agent-defect-r3` | `AGENT_ERROR` | After submitting, the model's answer contained no JSON object, also after the one re-ask. The run ended before a verdict. |
-| `SP-01-agent_with_verification-defect-r5` | `AGENT_ERROR` | Same as above: no JSON object twice at the last step. |
+| `SP-03-pure_agent-defect-r3` | `AGENT_ERROR` | After submitting, the model's answer contained no JSON object, also after the one re-ask. The run ended before a verdict. Both answers were cut off at the 600-token limit (found later, see below). |
+| `SP-01-agent_with_verification-defect-r5` | `AGENT_ERROR` | Same as above: no JSON object twice at the last step, both answers cut off at the 600-token limit. |
 
 ## Observations
 
@@ -75,6 +75,13 @@ All four are runs with the defect switched on. No clean run failed in any approa
   without JSON is not covered by the step retries, so it ends a run in both variants.
 - With 15 defect runs per approach, the gap between 12 and 14 detected defects is two runs.
   It shows a direction, not a statistically secured difference.
+- Found later (2026-12-07), from the usage records of the run folders: every request lets the
+  model answer with at most 600 tokens. 9 of the 338 answers reached that limit and were cut
+  off, mostly before their JSON object. One such answer is repaired by the re-ask; in the two
+  `AGENT_ERROR` runs above, the answer and its re-ask were both cut off. So these two failures
+  come from the answer limit, not from the model ignoring the format. A higher limit would
+  probably have prevented them. The published results stay as they are, with the limit they
+  were measured with.
 
 ## Speed
 
