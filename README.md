@@ -225,7 +225,7 @@ docs/
   demo.md                 how to show a live demo
   results/experiment_01/  results of the published experiment
   plans/                  design and implementation plan
-  presentations/          bibliography and methodology slides
+  presentations/          bibliography, methodology, and modeling and implementation slides
 resources/papers/         open-access copies of the cited papers
 src/
   mes/                    mini MES (system under test)
