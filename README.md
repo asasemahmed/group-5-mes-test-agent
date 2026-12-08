@@ -275,5 +275,6 @@ Case Study: Intelligent Systems, Technische Hochschule Deggendorf, Group 5: Asem
 Ibram Gergis. Supervisor: Prof. Dr. Hamidreza Heidari.
 
 - Bibliography report: [docs/Bibliography_Report_Group5.pdf](docs/Bibliography_Report_Group5.pdf)
-- Slides: [docs/presentations/](docs/presentations/)
+- Slides: [docs/presentations/](docs/presentations/README.md), with a map from every slide of the
+  talk of 08.12.2026 to the code behind it
 - Cited papers: [resources/papers/](resources/papers/README.md)
