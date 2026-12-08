@@ -37,7 +37,9 @@ Open http://127.0.0.1:8000 and make the browser full screen. In "Single run":
   answers the model gave in a live run (DEMO-01 on 2026-12-07, SP-03 on 2026-12-04); the stage
   says "Replay of recorded answers".
 
-The dashboard opens the stage by itself. A run started from a terminal can be watched there too;
+The dashboard opens the stage by itself. Shorter: `python -m src.start --demo` starts the
+dashboard, runs the offline demo and opens the stage (`--live` for the real model);
+see [run.md](run.md). A run started from a terminal can be watched there too;
 the command prints the link:
 
 ```bash
@@ -47,8 +49,9 @@ python -m src.agent.runner --scenario DEMO-01 --approach agent_with_verification
 Add `--headed` to see the browser window as well, and `--fake-llm data/demo/DEMO-01.json` for
 the offline replay.
 
-Recordings of both live demos are kept as videos in `reports/demo-video/` on the laptop that
-made them (not in git): a fallback if nothing else works.
+A recording of the live DEMO-01 run of 2026-12-07 is in the repository:
+[videos/live-demo-DEMO-01-2026-12-07.webm](videos/live-demo-DEMO-01-2026-12-07.webm)
+(1.5 minutes, 12 MB). It is the fallback if nothing else works.
 
 ## The longer test, DEMO-01
 

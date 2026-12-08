@@ -47,6 +47,11 @@ locally on a laptop:
   computes the metrics,
 - a **dashboard** to start, watch and stop runs from the browser.
 
+**Demo video** (1.5 minutes): the agent runs the longer test DEMO-01 live with the real model
+and says PASS; the oracle reads the database and finds the bug (stock 6 instead of 8).
+
+<a href="docs/videos/live-demo-DEMO-01-2026-12-07.webm"><img src="docs/images/demo-DEMO-01-poster.png" alt="Last frame of the demo video: the agent says PASS, the oracle finds stock 6 instead of 8 and gives the verdict FAIL, wrong balance." width="900" /></a>
+
 ## 2. How it works
 
 One test run is one process with its own folder, its own database and its own mini MES on its
@@ -167,6 +172,14 @@ to records or logs. All other settings have defaults in `src/config.py`.
 
 ## 7. The four commands
 
+To start everything at once (the dashboard and a mini MES, `--demo` adds the free offline demo):
+
+```bash
+python -m src.start
+```
+
+Ctrl+C stops it all. Every command one by one: [docs/run.md](docs/run.md).
+
 **1. Run the tests** (offline, free, a few minutes):
 
 ```bash
@@ -219,10 +232,12 @@ about a minute): `python -m src.harness.measure_speed`.
 ```text
 data/                     parts, work orders, defects, settings of the published experiment
 docs/
+  run.md                  every command to run the project, and the start command
   architecture.md         how the system is built
   evaluation_protocol.md  how the experiment is run and scored
   windows_final_check.md  the hand check on a Windows laptop
   demo.md                 how to show a live demo
+  videos/                 recording of the live demo
   results/experiment_01/  results of the published experiment
   plans/                  design and implementation plan
   presentations/          bibliography, methodology, and modeling and implementation slides
@@ -230,6 +245,7 @@ resources/papers/         open-access copies of the cited papers
 src/
   mes/                    mini MES (system under test)
   main.py                 the business rules as a small reference model
+  start.py                one command for the dashboard, a mini MES and the demo
   harness/                one run: MES instance, evidence, records, supervisor
   llm/                    model client, scripted client, smoke test
   agent/                  observer, planner, actuator, loop, prompt, demo presenter
