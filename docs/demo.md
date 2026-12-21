@@ -9,10 +9,13 @@ There are two ways to show the agent:
 
 > **State on 21.12.2026:** the price check below has passed and live sessions are switched on
 > (`LIVE_ENABLED` in `src/workspace/limits.py`). A first session with the real model answered three
-> messages correctly, one of them in Arabic: 1.4 to 6 seconds per message, $0.0015 together. Not
-> tried yet with the real model in the workspace: "Run test" and the ten ready cases. On an
-> OpenCode Go plan the check passed and a session with three chat messages worked (GLM-5.3 Flash).
-> With DeepSeek V4.1 Flash only the check was done so far.
+> messages correctly, one of them in Arabic: 1.4 to 6 seconds per message, $0.0015 together.
+> With DeepSeek V4.1 Flash on an OpenCode Go plan, tests were run as well: "Double deduction" was
+> found (9 steps, 26 s), the same numbers without the bug got a PASS (9 steps, 26 s). One test did
+> not finish: 13 pieces were to be issued with 10 in stock. The issue was refused as it should be,
+> but the agent then went back and forth between "Inventory" and "Movements" until its 25 steps
+> were used up. In a talk, keep the quantity at or below the stock. The other ready cases were not
+> tried yet with the real model.
 
 ## Before the presentation
 

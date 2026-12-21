@@ -255,7 +255,7 @@ docs/
   videos/                 recording of the live demo
   results/experiment_01/  results of the published experiment
   plans/                  design and implementation plan
-  presentations/          bibliography, methodology, and modeling and implementation slides
+  presentations/          slides of the four talks, the newest is 04 (demo, experiments, analysis)
 resources/papers/         open-access copies of the cited papers
 src/
   mes/                    mini MES (system under test)
@@ -292,5 +292,5 @@ Ibram Gergis. Supervisor: Prof. Dr. Hamidreza Heidari.
 
 - Bibliography report: [docs/Bibliography_Report_Group5.pdf](docs/Bibliography_Report_Group5.pdf)
 - Slides: [docs/presentations/](docs/presentations/README.md), with a map from every slide of the
-  talk of 08.12.2026 to the code behind it
+  talks of 08.12.2026 and 22.12.2026 to the code and the results behind it
 - Cited papers: [resources/papers/](resources/papers/README.md)

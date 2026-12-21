@@ -5,6 +5,23 @@
 | [01_Bibliography_Review_Slides.pptx](01_Bibliography_Review_Slides.pptx) | Bibliography review |
 | [02_Methodology_Slides.pptx](02_Methodology_Slides.pptx) | Methodology, 24.11.2026 |
 | [03_Modeling_Implementation_Slides.pptx](03_Modeling_Implementation_Slides.pptx) | Modeling, algorithms and implementation, 08.12.2026 (slide 10 plays the demo video) |
+| [04_Demo_Experiments_Analysis_Slides.pptx](04_Demo_Experiments_Analysis_Slides.pptx) | Demo, experiments and analysis, 22.12.2026 (slide 3 holds a backup video of the live demo) |
+
+## Where the slides of 22.12.2026 are in the code
+
+For each slide of `04_Demo_Experiments_Analysis_Slides.pptx`. Line numbers are as of 21.12.2026.
+The words to say and the steps of the live demo are in the speaker notes of the slides.
+
+| Slide | In the code or the results |
+|---|---|
+| 2: The test you will see | the hidden bug: [src/mes/service.py, line 130](../../src/mes/service.py#L130); the test: [data/workspace/cases.yaml, line 12](../../data/workspace/cases.yaml#L12); the oracle's balance check: [src/oracle/rules.py, line 42](../../src/oracle/rules.py#L42) |
+| 3: Live demo | the live workspace: [src/workspace/](../../src/workspace/) and [src/dashboard/workspace.py](../../src/dashboard/workspace.py); how to run it: [demo.md](../demo.md). The backup video shows the records of the live test of 21.12.2026 again, with their real timing. |
+| 4: Three testers, 90 runs | the settings: [data/scored_experiment.yaml](../../data/scored_experiment.yaml); the script: [src/baseline/](../../src/baseline/); the agent: [src/agent/loop.py, line 40](../../src/agent/loop.py#L40); the oracle: [src/oracle/](../../src/oracle/); the three tests: [tests/agent_tests/test_scenarios.yaml](../../tests/agent_tests/test_scenarios.yaml) |
+| 5: 14 of 15 bugs | one line per run: [results.csv](../results/experiment_01/results.csv); how a run is counted: [src/benchmark/scoring.py, line 63](../../src/benchmark/scoring.py#L63) |
+| 6: Time and cost | [experiment_01/README.md, "Metrics"](../results/experiment_01/README.md#metrics); the times are medians of the finished runs |
+| 7: What went wrong | [experiment_01/README.md, the four runs](../results/experiment_01/README.md#what-happened-in-the-four-runs-that-were-not-right) |
+| 8: Why the agent needs a judge | run `SP-03-pure_agent-defect-r4` in the same table |
+| 9: What we can say | [experiment_01/README.md, "Observations"](../results/experiment_01/README.md#observations). 14 against 12 of 15: Fisher's exact test, p = 0.60 |
 
 ## Where the slides of 08.12.2026 are in the code
 
