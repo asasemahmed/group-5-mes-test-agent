@@ -1,10 +1,11 @@
 """Every limit and model setting of a live session, in one place (design sections 9 and 10)."""
 
 # ---- release ------------------------------------------------------------------------------------
-# A live session costs money. It stays switched off until the price check has passed and the
-# user has agreed (design 10.2, "Release gate"). Sessions with the scripted test model do not
+# A live session costs money. It was switched off until the price check had passed and the user
+# had agreed (design 10.2, "Release gate"): both on 21.12.2026. Set it to False if a later
+# `python -m src.workspace.probe --ceiling` fails. Sessions with the scripted test model do not
 # need it.
-LIVE_ENABLED = False
+LIVE_ENABLED = True
 
 # ---- the model ----------------------------------------------------------------------------------
 STREAM = False              # True only after the provider probe and the streaming tests (plan 4.2)
