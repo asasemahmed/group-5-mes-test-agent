@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 # The states of design 4.4, in the order in which a session meets them. "story" plays the whole
 # sample; the others show one state alone (static/mock/states.js has their events).
 MOCK_STATES = ("story", "ready", "starting", "your_turn", "thinking", "acting", "question", "oracle", "verdict",
-               "stopped", "error", "offline", "limit", "lost", "no_key", "busy", "setup", "long_text")
+               "stopped", "error", "offline", "limit", "lost", "live_off", "no_key", "busy", "setup", "long_text")
 
 
 def add_workspace(app: FastAPI, page) -> None:

@@ -21,6 +21,7 @@ WORDS = {   # design 4.4: what the video area and the band say in each state
     "offline": ["The model could not be reached", "Check the internet connection.", "Play the recorded run (replay)"],
     "limit": ["Stopped at $0.25", "No further request was sent", "Raise the limit to $0.50"],
     "lost": ["The session ended unexpectedly", "The program that ran the session stopped.", "Start live session"],
+    "live_off": ["Live sessions are switched off", "until the price check has passed", "The live agent is not released yet."],
     "no_key": ["No API key", "OPENROUTER_API_KEY", "The live agent needs the key.", "Play the recorded run (replay)"],
     "busy": ["A benchmark is running", "A live session can start when it has ended."],
 }
@@ -159,21 +160,62 @@ def test_long_texts_are_cut_only_where_the_full_text_is_elsewhere(page, dashboar
     assert box[0] <= 2 * box[1] + 1
 
 
-@pytest.mark.parametrize("agent, oracle, sentence", [
-    ("PASS", "PASS", "No bug found, and there is none"), ("FAIL", "FAIL", "The agent found the bug"),
-    ("FAIL", "PASS", "The agent reported a bug that is not there"), (None, "FAIL", ""), ("PASS", "INCONCLUSIVE", "")])
-def test_one_sentence_puts_the_two_verdicts_together(page, dashboard_url, agent, oracle, sentence):
+@pytest.mark.parametrize("agent, oracle, claim_true, sentence", [
+    ("PASS", "PASS", None, "Both say this case is right"),
+    ("PASS", "FAIL", None, "The agent missed the bug"),
+    ("FAIL", "FAIL", True, "The agent found the bug"),
+    ("FAIL", "FAIL", False, "The agent reported a problem that is not confirmed"),
+    ("FAIL", "PASS", False, "The agent reported a bug, the oracle found none"),
+    (None, "FAIL", None, ""), ("PASS", "INCONCLUSIVE", None, "")])
+def test_one_sentence_puts_the_two_verdicts_together(page, dashboard_url, agent, oracle, claim_true, sentence):
     look(page, dashboard_url, "oracle", (1280, 720))
-    page.evaluate("""([agent, oracle]) => {
+    page.evaluate("""([agent, oracle, claim_true]) => {
       const story = window.MOCK_STORY, find = (type) => story.find((e) => e.type === type), W = window.Workspace;
-      const check = { ...find('oracle').case, verdict: oracle, claim: oracle === 'FAIL' ? { claim: 'low_stock_warning_missing' } : null };
+      const check = { ...find('oracle').case, verdict: oracle, claim_true };
       W.apply({ ...find('reply'), verdict: agent });
       W.apply({ ...find('oracle'), agent_verdict: agent, case: check });
       W.apply(find('turn_ended'));
       W.render();
-    }""", [agent, oracle])
+    }""", [agent, oracle, claim_true])
     assert page.inner_text("#compare") == sentence and page.evaluate(LAYOUT) == []
     assert page.inner_text("#agent-plate").split() == (["Agent", "says", agent] if agent else ["Agent", "gave", "no", "verdict"])
+
+
+def test_a_message_queued_during_a_test_changes_nothing_about_the_test(page, dashboard_url):
+    look(page, dashboard_url, "acting")
+    page.fill("#text", "And which parts are low?")
+    page.keyboard.press("Enter")
+    page.evaluate("""() => {
+      const story = window.MOCK_STORY, W = window.Workspace;
+      const from = story.filter((e) => e.type === 'action')[2].n, to = story.find((e) => e.type === 'turn_ended').n;
+      story.filter((e) => e.n > from && e.n <= to).forEach(W.apply);
+      W.render();
+    }""")
+    assert page.inner_text("#compare") == "The agent missed the bug"            # still the end of a test
+    assert page.locator(".steps").count() == 1 and page.locator(".steps li").count() == 11
+    assert page.locator(".messages > li").last.inner_text() == "And which parts are low?\nQueued"
+    page.evaluate("""() => {
+      const W = window.Workspace, text = 'And which parts are low?';
+      W.apply({ type: 'turn_started', turn: 2, source: 'chat', text, command: text, at: 60 });
+      W.apply({ type: 'turn_ended', turn: 2, status: 'done', steps: 0, submitted: false, spent_usd: 0.007 });
+      W.render();
+    }""")
+    assert page.locator(".user").count() == 1 and "Queued" not in page.inner_text(".messages")
+    assert not page.locator("#result").is_visible() and "Your turn" in page.inner_text(".band")
+
+
+@pytest.mark.parametrize("event", ["case", "chat"])
+def test_data_that_could_not_be_read_is_never_shown_as_right(page, dashboard_url, event):
+    look(page, dashboard_url, "oracle")
+    page.evaluate("""(event) => {
+      const W = window.Workspace, oracle = window.MOCK_STORY.find((e) => e.type === 'oracle');
+      const data = { status: 'unreadable', reason: 'the API did not answer', findings: [] };
+      W.apply({ ...oracle, case: event === 'case' ? oracle.case : null, data });
+      W.render();
+    }""", event)
+    card = page.locator(".card").last.inner_text()
+    assert "The data could not be read: the API did not answer" in card
+    assert "every rule holds" not in card and "No other findings" not in card
 
 
 def test_a_small_window_shows_one_sentence(page, dashboard_url):

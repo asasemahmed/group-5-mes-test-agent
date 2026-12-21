@@ -204,7 +204,7 @@ input, select { height: 32px; padding: 0 8px; width: 100%; }
 .plate.oracle.pass { background: var(--pass); }
 .plate.oracle.fail { background: var(--fail); }
 .plate.oracle.pass .says, .plate.oracle.fail .says, .plate.oracle.pass b, .plate.oracle.fail b { color: inherit; }
-.sum { display: grid; align-content: center; padding: 0 20px; max-width: 17rem; }
+.sum { display: grid; align-content: center; padding: 0 16px; max-width: 21rem; }
 .sum strong { line-height: 1.3; }
 .sum span { font-size: 0.867rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 

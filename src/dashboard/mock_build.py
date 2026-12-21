@@ -25,6 +25,7 @@ from src.agent.actuator import Actuator
 from src.agent.observer import Observer
 from src.agent.planner import parse_step
 from src.agent.presenter import describe
+from src.benchmark.scoring import claim_is_true
 from src.config import ROOT
 from src.harness.evidence import EvidenceRecorder
 from src.harness.mes_instance import MesInstance
@@ -152,8 +153,9 @@ def build(out: Path = OUT_DIR) -> list[dict]:
                   case={"verdict": found.verdict, "claim": found.claim, "part_id": facts.part_id,
                         "reason": f"{facts.part_id} stock is {stock}, expected {EXPECTED['stock']}",
                         "expected_stock": EXPECTED["stock"], "stock": stock,
+                        "claim_true": claim_is_true(reply["claim"], facts) if reply["claim"] else None,
                         "evidence": f"{len(recorder.submissions)} issue form sent, accepted"},
-                  data=[])
+                  data={"status": "ok", "reason": None, "findings": []})
         story.add("turn_ended", turn=1, status="done", steps=acted, submitted=True,
                   ms={"total": int((story.clock - started) * 1000)}, cost_usd=story.spent, spent_usd=story.spent)
 
@@ -165,8 +167,9 @@ def build(out: Path = OUT_DIR) -> list[dict]:
             if acted:
                 story.add("oracle_start", 0.3, turn=number)
                 story.add("oracle", 0.6, turn=number, case=None, agent_verdict=None,
-                          data=[{"text": f"{facts.part_id} stock is {stock}, the rules give {EXPECTED['stock']}",
-                                 "since": "before"}])
+                          data={"status": "ok", "reason": None, "findings": [
+                              {"text": f"{facts.part_id} stock is {stock}, the rules give {EXPECTED['stock']}",
+                               "since": "before"}]})
             story.add("turn_ended", turn=number, status="done", steps=acted, submitted=False,
                       ms={"total": int((story.clock - started) * 1000)}, cost_usd=round(story.spent - before, 4),
                       spent_usd=story.spent)

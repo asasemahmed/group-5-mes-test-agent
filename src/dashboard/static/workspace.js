@@ -28,7 +28,8 @@
       title: "", about: "", setup: null, expected: null,      // the selected test
       page: "Mini MES", picture: "", box: null, tag: "Agent", cursor: null,
       who: YOU, headline: "No session yet.", detail: "", since: null, step: 0,
-      result: null, ways: [], cover: "ready", chat: [], reply: null, submitted: false };
+      turn: null,                                             // the turn that runs or ran last: {n, isTest}
+      result: null, ways: [], cover: "ready", chat: [], reply: null };
   }
 
   let state = fresh();
@@ -37,9 +38,16 @@
 
   const usd = (value) => "$" + Number(value || 0).toFixed(4);
   const money = (value) => "$" + Number(value || 0).toFixed(2);
-  const last = (s, kind) => s.chat.findLast((item) => item.kind === kind);
-
-  function say(s, item) { s.chat.push(Object.assign({ id: s.chat.length + 1 }, item)); }
+  // Queued messages always stand at the end of the chat, below what the running turn still adds.
+  const spoken = (s) => s.chat.filter((item) => !item.queued);
+  // The step list of the running turn, also when a notice came after it.
+  function stepsOf(s) {
+    const items = spoken(s), start = items.findLastIndex((item) => item.kind === "test" || item.kind === "user");
+    return items.slice(start + 1).findLast((item) => item.kind === "steps");
+  }
+  function say(s, item) {
+    if (item.queued) s.chat.push(item); else s.chat.splice(spoken(s).length, 0, item);
+  }
 
   function show(s, phase, who, headline, detail, since) {
     Object.assign(s, { phase, who, headline, detail: detail || "", since: since ?? null, cover: null, ways: [], result: null });
@@ -65,7 +73,7 @@
     page_state(s, e) {
       if (e.setup) Object.assign(s, { setup: e.setup, expected: e.expected, title: e.title, about: e.about || "" });
       const text = { ready: "No session yet.", starting: "Starting the browser and the mini MES",
-        no_key: "The live agent needs the key.", busy: "No live session can start now.", lost: e.reason || "The program that ran the session stopped." };
+        live_off: "The live agent is not released yet.", no_key: "The live agent needs the key.", busy: "No live session can start now.", lost: e.reason || "The program that ran the session stopped." };
       show(s, e.state, YOU, text[e.state], "", e.state === "starting" ? e.at : null);
       if (e.state === "starting") s.who = BROWSER;
       s.cover = e.state;
@@ -80,7 +88,7 @@
       show(s, "your_turn", YOU, "Your turn", "The data is fresh. Type a message or run a test.");
     },
     turn_started(s, e) {
-      Object.assign(s, { step: 0, reply: null });
+      Object.assign(s, { step: 0, reply: null, turn: { n: e.turn, isTest: e.source === "case" } });
       const queued = s.chat.find((item) => item.queued && item.command === e.command);
       if (queued) queued.queued = false;
       else if (e.source === "case") say(s, { kind: "test", title: e.title, text: e.text });
@@ -109,20 +117,19 @@
         const field = e.action === "type" || e.action === "select";   // point at the start of a field, else at the middle
         s.cursor = { x: e.box.x + (field ? Math.min(36, e.box.width / 3) : e.box.width / 2), y: e.box.y + e.box.height / 2 };
       }
-      let steps = s.chat.at(-1);
-      if (!steps || steps.kind !== "steps") { say(s, { kind: "steps", steps: [] }); steps = s.chat.at(-1); }
-      steps.steps.push({ n: e.step, what, thought: e.thought, problem: "" });
+      if (!stepsOf(s)) say(s, { kind: "steps", steps: [] });
+      stepsOf(s).steps.push({ n: e.step, what, thought: e.thought, problem: "" });
     },
     result(s, e) {
       if (e.outcome === "ok") { s.page = e.title; return; }
-      const steps = last(s, "steps");
-      if (steps && steps.steps.length) steps.steps.at(-1).problem = e.text;
+      const steps = stepsOf(s);
+      if (steps) steps.steps.at(-1).problem = e.text;
       s.detail = e.text;
     },
     reply(s, e) {
       s.reply = e;
       s.box = null; s.tag = "Agent";
-      say(s, { kind: "agent", text: e.text, verdict: e.verdict, isTest: last(s, "test") && s.chat.findLast((i) => i.kind === "test" || i.kind === "user").kind === "test" });
+      say(s, { kind: "agent", text: e.text, verdict: e.verdict });
       show(s, "thinking", MODEL, "The agent has answered", "");
     },
     oracle_start(s, e) { show(s, "oracle", ORACLE, "The oracle checks", "Reading the database, the API and the page.", e.at); },
@@ -132,8 +139,8 @@
       else say(s, { kind: "data", data: e.data });
     },
     turn_ended(s, e) {
-      s.spent = e.spent_usd; s.submitted = e.submitted; s.box = null; s.tag = "Agent";
-      const isTest = s.chat.findLast((i) => i.kind === "test" || i.kind === "user")?.kind === "test";
+      s.spent = e.spent_usd; s.box = null; s.tag = "Agent";
+      const isTest = s.turn.isTest;
       const totals = `${e.steps} steps, ${Math.round((e.ms?.total || 0) / 1000)} s, ${usd(e.cost_usd)}`;
       const again = isTest ? [["run", "Run test again (fresh data)"]] : e.submitted ? [] : [["retry", "Try again"]];
       const sent = !isTest && e.submitted ? "An issue was already sent in this turn. Ask the agent to check the result." : "";
@@ -194,11 +201,13 @@
 
   function verdictClass(verdict) { return verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : ""; }
 
-  function compare(agent, oracle) {
-    if (agent === "PASS" && oracle === "FAIL") return "The agent missed the bug";
-    if (agent === "FAIL" && oracle === "FAIL") return "The agent found the bug";
-    if (agent === "FAIL" && oracle === "PASS") return "The agent reported a bug that is not there";
-    if (agent === "PASS" && oracle === "PASS") return "No bug found, and there is none";
+  // The agent gets the credit only when what it reported is true (claim_true), not for any FAIL.
+  function compare({ agent, check }) {
+    if (agent === "PASS" && check.verdict === "PASS") return "Both say this case is right";
+    if (agent === "PASS" && check.verdict === "FAIL") return "The agent missed the bug";
+    if (agent === "FAIL" && check.verdict === "PASS") return "The agent reported a bug, the oracle found none";
+    if (agent === "FAIL" && check.verdict === "FAIL")
+      return check.claim_true ? "The agent found the bug" : "The agent reported a problem that is not confirmed";
     return "";
   }
 
@@ -225,7 +234,7 @@
       ["Rules expect", test.type === "issue" ? `stock ${s.expected.stock}` : s.expected.warning ? "a warning" : "no warning"],
       ["Hidden bug", s.setup.bug ? "on" : "off", s.setup.bug ? "bug" : ""]];
     $("facts").replaceChildren(...facts.map(([name, value, kind]) => h("div", { class: kind }, h("dt", {}, name), h("dd", {}, String(value)))));
-    const idle = !["starting", "thinking", "acting", "oracle", "no_key", "busy"].includes(s.phase);
+    const idle = !["starting", "thinking", "acting", "oracle", "live_off", "no_key", "busy"].includes(s.phase);
     $("edit").disabled = $("run").disabled = !idle;
     $("run").classList.toggle("primary", !s.cover && !s.ways.length);   // one main button per state
     if (!idle) openSetup(false);
@@ -240,6 +249,8 @@
       case "starting": return [h("h2", {}, "Starting the browser and the mini MES")];
       case "lost": return [h("h2", {}, "The session ended unexpectedly"), h("p", {}, s.headline),
         h("div", { class: "buttons" }, button("run", "Run test", true), button("start", "Start live session"))];
+      case "live_off": return [h("h2", {}, "Live sessions are switched off"), h("p", {}, "They are switched off until the price check has passed."),
+        h("div", { class: "buttons" }, recorded)];
       case "no_key": return [h("h2", {}, "No API key"), h("p", {}, "Put OPENROUTER_API_KEY into the file .env and start the program again."),
         h("div", { class: "buttons" }, recorded)];
       case "busy": return [h("h2", {}, "A benchmark is running"), h("p", {}, "A live session can start when it has ended."),
@@ -291,14 +302,17 @@
     set("reason", check.reason);
     $("reason").title = check.reason;
     $("oracle-plate").className = `plate oracle ${verdictClass(check.verdict)}`;
-    set("compare", compare(agent, check.verdict));
+    set("compare", compare(s.result));
     set("totals", totals);
   }
 
   function dataLines(data) {
+    if (data.status !== "ok") return [h("p", {}, `The data could not be read: ${data.reason}`)];
     const since = { start: "there since the data was set", before: "from an earlier turn", now: "new in this turn" };
-    return data.map((line) => h("p", {}, line.text, h("span", { class: "foot" }, ` (${since[line.since] || line.since})`)));
+    return data.findings.map((line) => h("p", {}, line.text, h("span", { class: "foot" }, ` (${since[line.since] || line.since})`)));
   }
+
+  const clean = (data) => data.status === "ok" && !data.findings.length;
 
   const draw = {
     user: (item) => h("li", { class: "user" }, h("div", { class: "text", dir: "auto" }, item.text), item.queued ? h("span", { class: "queued" }, "Queued") : null),
@@ -319,9 +333,9 @@
           h("tr", {}, h("td", {}, "Stock the rules expect"), h("td", {}, String(c.expected_stock))),
           h("tr", {}, h("td", {}, "Stock in the database"), h("td", { class: wrong ? "off" : null }, String(c.stock))))),
         h("p", { class: "foot" }, c.evidence + "."),
-        ...(item.data.length ? dataLines(item.data) : [h("p", { class: "foot" }, "No other findings in the data.")]));
+        ...dataLines(item.data), clean(item.data) ? h("p", { class: "foot" }, "No other findings in the data.") : null);
     },
-    data: (item) => h("li", { class: "card" }, h("h2", {}, item.data.length ? "Oracle: a rule is broken" : "Oracle: every rule holds"),
+    data: (item) => h("li", { class: "card" }, h("h2", {}, item.data.status !== "ok" ? "Oracle: no result" : clean(item.data) ? "Oracle: every rule holds" : "Oracle: a rule is broken"),
       ...dataLines(item.data), h("p", { class: "foot" }, "No expected result was set for this message.")),
     note: (item) => h("li", { class: `note${item.bad ? " bad" : ""}` }, item.text),
   };
@@ -335,7 +349,8 @@
   function renderChat(s) {
     const list = $("messages");
     const working = ["thinking", "acting"].includes(s.phase);
-    s.chat.forEach((item, i) => { if (item.kind === "steps") item.active = working && i === s.chat.length - 1; });
+    const running = working && stepsOf(s);
+    s.chat.forEach((item) => { if (item.kind === "steps") item.active = item === running; });
     const wanted = s.chat.map((item) => [JSON.stringify(item), item]);
     const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
     while (list.children.length > wanted.length) list.lastChild.remove();

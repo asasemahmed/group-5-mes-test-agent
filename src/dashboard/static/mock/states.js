@@ -35,6 +35,7 @@
     offline: ["Offline", () => and(upTo("result", 4), ended({ error_kind: "model_unreachable" }))],
     limit: ["Stop amount reached", () => and(upTo("result", 4), ended({ status: "limit", spent_usd: 0.2487 }))],
     lost: ["Session lost", () => and(upTo("result", 4), { type: "page_state", state: "lost", reason: "The program that ran the session stopped." })],
+    live_off: ["Live switched off", () => and(upTo("page_state"), { type: "page_state", state: "live_off" })],
     no_key: ["No key", () => and(upTo("page_state"), { type: "page_state", state: "no_key" })],
     busy: ["Benchmark running", () => and(upTo("page_state"), { type: "page_state", state: "busy" })],
     setup: ["Test setup open", () => upTo("turn_ended")],
