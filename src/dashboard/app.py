@@ -20,6 +20,7 @@ from src.config import ROOT
 from src.dashboard.jobs import MAX_CONCURRENCY, MAX_REPEATS, STOP_FILE, JobManager, JobRefused
 from src.dashboard.security import RESPONSE_HEADERS, TOKEN_HEADER, host_allowed, new_token, refusal
 from src.dashboard.store import OutsideReports, Store
+from src.dashboard.workspace import add_workspace
 from src.harness.records import utc_now
 from src.harness.spec import APPROACHES
 from src.scenarios import load_demo, load_dev, load_scored, load_set, set_of
@@ -316,4 +317,5 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
             return home_page(request, error=str(error), status_code=409)
         return RedirectResponse(quote(job["page"]), status_code=303)
 
+    add_workspace(app, page)
     return app

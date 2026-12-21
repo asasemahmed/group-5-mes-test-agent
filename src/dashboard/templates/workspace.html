@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MES test agent</title>
+  <link rel="stylesheet" href="/static/workspace.css">
+</head>
+<body>
+<p class="too-small">Make the window larger to use the workspace.</p>
+
+<div class="app" id="app" data-state="ready">
+  <header class="bar">
+    <strong class="name">MES test agent</strong>
+    <span class="mode" id="mode">{{ mode_label }}</span>
+    <span class="quiet" id="model"></span>
+    <span class="push"></span>
+    <fieldset class="speed" id="speed">
+      <legend>Speed</legend>
+      <label><input type="radio" name="pace" value="slow"><span>Slow</span></label>
+      <label><input type="radio" name="pace" value="normal" checked><span>Normal</span></label>
+      <label><input type="radio" name="pace" value="fast"><span>Fast</span></label>
+    </fieldset>
+    <span class="money" id="money"></span>
+    <a href="{{ bench_url }}">Benchmark and past runs</a>
+    <button type="button" class="plain" id="theme">Dark</button>
+    <button type="button" class="small" id="end">End session</button>
+  </header>
+
+  <div class="testline">
+    <strong id="case-title"></strong>
+    <dl class="facts" id="facts"></dl>
+    <span class="push"></span>
+    <button type="button" id="edit" aria-expanded="false" aria-controls="setup">Edit</button>
+    <button type="button" class="primary" id="run">Run test</button>
+  </div>
+
+  <main class="stage" aria-label="The agent's browser">
+    <div class="window">
+      <div class="window-bar"><span id="page-title">Mini MES</span><span id="window-flag"></span></div>
+      <div class="screen" id="screen">
+        <img id="picture" alt="The page the agent is working on" hidden>
+        <div class="ring" id="ring" hidden></div>
+        <div class="cursor" id="cursor" hidden>
+          <svg viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2 L3 24 L8.8 18.4 L12.6 27 L16.4 25.3 L12.7 16.9 L20.6 16.9 Z"/></svg>
+          <span class="tag" id="tag">Agent</span>
+        </div>
+        <div class="cover" id="cover" hidden></div>
+      </div>
+    </div>
+
+    <section class="setup" id="setup" aria-label="Test setup" hidden>
+      <div class="cases" id="cases" role="listbox" aria-label="Ready cases"></div>
+      <form class="numbers" id="numbers" autocomplete="off">
+        <label class="wide">Test
+          <select name="type"><option value="issue">Issue parts to a work order</option><option value="inspect">Check the low-stock warning</option></select>
+        </label>
+        <label class="wide">Part <select name="part_id"></select></label>
+        <label>Stock <input name="stock" type="number" min="0" max="999" required></label>
+        <label>Reorder level <input name="reorder_level" type="number" min="0" max="999" required></label>
+        <label class="issue">Quantity to issue <input name="qty" type="number" min="-99" max="999" required></label>
+        <label class="issue">Work order is <select name="status"><option value="OPEN">Open</option><option value="CLOSED">Closed</option></select></label>
+        <label class="wide issue">Work order <select name="work_order_id"></select></label>
+        <label class="wide">Hidden bug <select name="bug"></select></label>
+      </form>
+      <div class="setup-foot">
+        <p id="expect"></p>
+        <button type="button" class="plain" id="reset">Reset to seed data</button>
+        <button type="button" id="apply">Apply</button>
+        <button type="button" class="primary" id="run-setup">Run test</button>
+      </div>
+    </section>
+  </main>
+
+  <section class="band" id="band">
+    <ul class="tower" id="tower" aria-hidden="true">
+      <li data-who="model">Model</li><li data-who="browser">Browser</li><li data-who="oracle">Oracle</li><li data-who="you">You</li>
+    </ul>
+    <div class="now" id="now" aria-live="polite">
+      <p class="headline"><span class="who" id="who"></span><span id="headline"></span></p>
+      <p class="detail" id="detail" dir="auto"></p>
+    </div>
+    <div class="count" id="count"><span id="timer"></span><span id="step"></span></div>
+    <div class="ways" id="ways"></div>
+    <div class="result" id="result" hidden>
+      <div class="plate agent" id="agent-plate"><span class="says">Agent says</span><b id="agent-verdict"></b></div>
+      <div class="plate oracle" id="oracle-plate">
+        <span class="says">Oracle says</span><b id="oracle-verdict"></b><span class="claim" id="claim"></span>
+        <p class="reason" id="reason"></p>
+      </div>
+      <div class="sum"><strong id="compare"></strong><span id="totals"></span></div>
+    </div>
+  </section>
+
+  <aside class="chat" aria-label="Chat with the agent">
+    <h1>Chat</h1>
+    <ol class="messages" id="messages" aria-live="polite"></ol>
+    <form class="composer" id="composer">
+      <textarea id="text" rows="2" maxlength="1000" dir="auto" placeholder="Ask or tell the agent something" aria-label="Message to the agent"></textarea>
+      <div class="send-row">
+        <span class="quiet" id="hint">Your messages are sent to the model provider.</span>
+        <button type="button" class="stop" id="stop" hidden>Stop</button>
+        <button type="submit" class="primary" id="send">Send</button>
+      </div>
+    </form>
+  </aside>
+</div>
+
+<script src="/static/workspace.js"></script>
+{% if mock %}
+<div class="player" id="player" role="toolbar" aria-label="Mock-up controls">
+  <button type="button" id="back">Back</button>
+  <button type="button" id="play">Play</button>
+  <button type="button" id="next">Next</button>
+  <span id="place"></span>
+  <label>Show <select id="states"></select></label>
+</div>
+<script src="/static/mock/story.js"></script>
+<script src="/static/mock/states.js"></script>
+<script src="/static/mock/player.js"></script>
+{% endif %}
+</body>
+</html>
