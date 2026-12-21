@@ -102,9 +102,9 @@ def test_killed_during_a_fresh_world(manager):
 
 
 def test_a_stuck_worker_is_ended(manager):
-    manager.heartbeat_limit_s = 1.5
     job = manager.begin()
     until(lambda: events(job, "state_applied"))
+    manager.heartbeat_limit_s = 3.0                  # only now: there is no heartbeat while the browser starts
     before = noted(job)
     psutil.Process(state(job)["worker"]["pid"]).suspend()
     until(lambda: job.process.poll() is not None, message="the stuck worker was not ended")

@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+import psutil
 import pytest
 
 from src.config import ROOT
@@ -23,6 +24,16 @@ MARKER = "sk-marker-0123456789"
 def setup_of(**changes) -> dict:
     """A complete setup: the data files' values, a normal issue, and `changes`."""
     return merged(validate({"test": ISSUE} | changes))
+
+
+def kill_page(pid: int) -> None:
+    """Kill the browser's page processes below `pid`. Others may end while this looks at them."""
+    for process in psutil.Process(pid).children(recursive=True):
+        try:
+            if "--type=renderer" in " ".join(process.cmdline()):
+                process.kill()
+        except psutil.Error:
+            pass
 
 
 class Worker:

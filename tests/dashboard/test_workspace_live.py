@@ -6,14 +6,13 @@ import socket
 import threading
 import time
 
-import psutil
 import pytest
 import uvicorn
 
 from src.dashboard.app import create_app
 from src.workspace import limits
 from tests.dashboard.test_workspace_page import LAYOUT
-from tests.workspace.conftest import click, reply
+from tests.workspace.conftest import click, kill_page, reply
 
 LATE_S = 2.0 if os.environ.get("CI") else 0.5       # the shared machines of the CI are slow at times
 FORM = [click("Issue spare part"),
@@ -236,9 +235,7 @@ def test_a_fresh_world_and_a_lost_page_are_seen_on_every_open_page(site, open_pa
     phase(second, "your_turn")
     assert "Fresh browser and data" in second.inner_text("#messages") and second.locator(".screen.stale").count() == 0
 
-    for process in psutil.Process(s.job.process.pid).children(recursive=True):
-        if "--type=renderer" in process.cmdline():
-            process.kill()
+    kill_page(s.job.process.pid)
     phase(second, "error")                                             # nobody clicked anything
     assert "Press Apply for a fresh browser and mini MES" in second.inner_text(".band") and second.locator("#send").is_disabled()
     second.locator("#ways").get_by_role("button", name="Apply").click()

@@ -16,7 +16,7 @@ from src.config import ROOT
 from src.harness.proctree import alive_descendants
 from src.harness.secret_scan import scan
 from src.workspace.session import PRESS_APPLY
-from tests.workspace.conftest import ISSUE, MARKER, click, reply, setup_of
+from tests.workspace.conftest import ISSUE, MARKER, click, kill_page, reply, setup_of
 
 FORM = [click("Issue spare part"),
         {"action": "select", "element_name": "Work order", "value": "WO-2026-0903 Repair Line 3 Belt Replacement"},
@@ -281,9 +281,7 @@ def test_unreadable_data_at_the_start_does_not_stop_the_session(worker):
 def test_a_page_that_dies_while_idle_is_repaired_by_apply(worker):
     w = worker([reply("ok")])
     w.ready()
-    browsers = [p for p in psutil.Process(w.process.pid).children(recursive=True) if "--type=renderer" in " ".join(p.cmdline())]
-    for process in browsers:
-        process.kill()
+    kill_page(w.process.pid)
     needed = w.wait_for("reset_needed")
     assert needed["reason"] and w.session()["status"] == "needs_reset"
     w.say("hello?")
