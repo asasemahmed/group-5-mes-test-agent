@@ -16,15 +16,19 @@
     return list.map((e, i) => i).filter((i) => (i === list.length - 1 || list[i + 1].at > list[i].at) && list[i].type !== "result");
   }
 
+  function showPlace() {
+    $("place").textContent = `${place + 1} of ${stops.length}`;
+    $("back").disabled = place === 0;
+    $("next").disabled = place === stops.length - 1;
+  }
+
   function go(to) {
     place = Math.max(0, Math.min(to, stops.length - 1));
     W.reset();
     events.slice(0, stops[place] + 1).forEach(W.apply);
     now = events[stops[place]].at;
     W.render();
-    $("place").textContent = `${place + 1} of ${stops.length}`;
-    $("back").disabled = place === 0;
-    $("next").disabled = place === stops.length - 1;
+    showPlace();
   }
 
   function pause() {
@@ -45,7 +49,7 @@
       while (next < events.length && events[next].at <= time) W.apply(events[next++]);
       W.render();
       while (place < stops.length - 1 && stops[place + 1] < next) place += 1;
-      $("place").textContent = `${place + 1} of ${stops.length}`;
+      showPlace();
       if (next >= events.length) { pause(); go(stops.length - 1); return; }
       playing.timer = setTimeout(step, 60);
     };

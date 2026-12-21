@@ -196,9 +196,9 @@
 
   function compare(agent, oracle) {
     if (agent === "PASS" && oracle === "FAIL") return "The agent missed the bug";
-    if (agent === "FAIL" && oracle === "FAIL") return "Both found the bug";
-    if (agent === "FAIL" && oracle === "PASS") return "False alarm by the agent";
-    if (agent === "PASS" && oracle === "PASS") return "Both agree";
+    if (agent === "FAIL" && oracle === "FAIL") return "The agent found the bug";
+    if (agent === "FAIL" && oracle === "PASS") return "The agent reported a bug that is not there";
+    if (agent === "PASS" && oracle === "PASS") return "No bug found, and there is none";
     return "";
   }
 
@@ -283,6 +283,7 @@
     $("result").hidden = !s.result;
     if (!s.result) return;
     const { agent, check, totals } = s.result;
+    set("agent-says", agent ? "Agent says" : "Agent");
     set("agent-verdict", agent || "gave no verdict");
     $("agent-verdict").className = agent ? verdictClass(agent) : "long";
     set("oracle-verdict", check.verdict);

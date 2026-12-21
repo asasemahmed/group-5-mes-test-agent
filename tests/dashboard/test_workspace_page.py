@@ -51,8 +51,11 @@ LAYOUT = """() => {
     for (const el of area.querySelectorAll('*')) {
       if (!shown(el) || el.closest('.who, .speed input, option, svg')) continue;
       inside(el, box, selector);
-      if (!cut.includes(el.id) && !el.matches('.headline, select, input') && getComputedStyle(el).display !== 'inline'
-          && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2)) wrong.push(name(el) + ' is cut');
+      // only an element that hides what does not fit can cut a text (Windows' font is taller than a tight line)
+      const style = getComputedStyle(el);
+      if (!cut.includes(el.id) && !el.matches('.headline, select, input') && style.display !== 'inline'
+          && ((style.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1)
+              || (style.overflowY !== 'visible' && el.scrollHeight > el.clientHeight + 2))) wrong.push(name(el) + ' is cut');
     }
   }
   const list = document.querySelector('#messages');
@@ -98,12 +101,14 @@ def test_every_moment_of_the_story_fits(page, dashboard_url, size):
     look(page, dashboard_url, "story", size)
     moments = int(page.inner_text("#place").split(" of ")[1])
     assert moments > 30
-    rings = 0
+    rings, wrong = 0, {}
     for moment in range(1, moments + 1):
-        assert page.evaluate(LAYOUT) == [], f"moment {moment}"
+        if found := page.evaluate(LAYOUT):
+            wrong[moment] = found
         rings += page.locator("#ring").is_visible()
         if moment < moments:
             page.click("#next")
+    assert wrong == {}
     assert rings == 12   # one per action
     page.click("#back")
     assert page.inner_text("#place") == f"{moments - 1} of {moments}"
@@ -111,14 +116,17 @@ def test_every_moment_of_the_story_fits(page, dashboard_url, size):
 
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
 def test_every_state_fits_and_says_what_it_must(page, dashboard_url, size):
+    wrong = {}
     for state in MOCK_STATES:
         look(page, dashboard_url, state, size)
-        assert page.evaluate(LAYOUT) == [], state
+        if found := page.evaluate(LAYOUT):
+            wrong[state] = found
         text = page.inner_text(".stage") + "\n" + page.inner_text(".band")
         assert [w for w in WORDS.get(state, []) if w not in text] == [], state
         if state in LAMP:
             assert page.locator("#tower .on").all_inner_texts() == [LAMP[state]], state
         assert page.locator(".app button.primary:visible:enabled:not(#send)").count() <= 1, state
+    assert wrong == {}
 
 
 def test_a_wide_system_font_still_fits_the_smallest_window(browser, dashboard_url):
@@ -149,6 +157,23 @@ def test_long_texts_are_cut_only_where_the_full_text_is_elsewhere(page, dashboar
             break
     box = page.locator("#detail").evaluate("el => [el.clientHeight, parseFloat(getComputedStyle(el).lineHeight)]")
     assert box[0] <= 2 * box[1] + 1
+
+
+@pytest.mark.parametrize("agent, oracle, sentence", [
+    ("PASS", "PASS", "No bug found, and there is none"), ("FAIL", "FAIL", "The agent found the bug"),
+    ("FAIL", "PASS", "The agent reported a bug that is not there"), (None, "FAIL", ""), ("PASS", "INCONCLUSIVE", "")])
+def test_one_sentence_puts_the_two_verdicts_together(page, dashboard_url, agent, oracle, sentence):
+    look(page, dashboard_url, "oracle", (1280, 720))
+    page.evaluate("""([agent, oracle]) => {
+      const story = window.MOCK_STORY, find = (type) => story.find((e) => e.type === type), W = window.Workspace;
+      const check = { ...find('oracle').case, verdict: oracle, claim: oracle === 'FAIL' ? { claim: 'low_stock_warning_missing' } : null };
+      W.apply({ ...find('reply'), verdict: agent });
+      W.apply({ ...find('oracle'), agent_verdict: agent, case: check });
+      W.apply(find('turn_ended'));
+      W.render();
+    }""", [agent, oracle])
+    assert page.inner_text("#compare") == sentence and page.evaluate(LAYOUT) == []
+    assert page.inner_text("#agent-plate").split() == (["Agent", "says", agent] if agent else ["Agent", "gave", "no", "verdict"])
 
 
 def test_a_small_window_shows_one_sentence(page, dashboard_url):
@@ -184,6 +209,8 @@ def test_play_runs_the_story_and_the_next_moment_comes_by_itself(page, dashboard
     place = page.inner_text("#place")
     page.wait_for_timeout(400)
     assert page.inner_text("#place") == place and page.inner_text("#play") == "Play"
+    page.click("#back", timeout=1000)                                 # Back works from where Play stopped
+    assert page.inner_text("#place") != place
 
 
 def test_the_setup_shows_every_case_and_follows_the_numbers(page, dashboard_url):
