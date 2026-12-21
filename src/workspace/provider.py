@@ -4,8 +4,8 @@ The user chooses in .env:
 
     OPENCODE_API_KEY=...            set: the workspace uses the OpenCode Go plan
     WORKSPACE_PROVIDER=openrouter   optional: use OpenRouter although that key is set
-    OPENCODE_MODEL=...              optional: another model of the plan, together with its prices
-    OPENCODE_PRICE_INPUT_PER_MTOK, OPENCODE_PRICE_OUTPUT_PER_MTOK
+    OPENCODE_MODEL=...              optional: another model of the plan. One that is not in GO_MODELS
+                                    needs OPENCODE_PRICE_INPUT_PER_MTOK and OPENCODE_PRICE_OUTPUT_PER_MTOK
 
 Only the workspace knows OpenCode Go. Single runs and the benchmark stay on OpenRouter, the way
 the published results were made (src/llm/client.py).
@@ -33,7 +33,12 @@ GO_URL = "https://opencode.ai/inference/go"           # the OpenCode key is only
 GO_CHAT_URL = GO_URL + "/openai/v1/chat/completions"
 GO_MODELS_URL = GO_URL + "/v1/models"                 # public
 GO_USAGE_URL = GO_URL + "/v1/usage"
-GO_MODEL, GO_PRICES = "glm-5.3-flash", (0.15, 0.50)   # dollars per million tokens, as listed on 21.12.2026
+GO_MODEL = "glm-5.3-flash"                            # the model of the published results
+# The most a model costs, in dollars per million tokens (in, out), as listed on 21.12.2026.
+GO_MODELS = {
+    GO_MODEL: (0.15, 0.50),
+    "deepseek-v4.1-flash": (0.30, 1.20),              # twice its usual price: at peak hours it is doubled
+}
 USER_AGENT = "mes-test-agent/1.0"                     # OpenCode asks every client to name itself
 
 OFF_PLAN = "OpenCode charged your balance for a request instead of the plan"
@@ -115,7 +120,7 @@ def choose(settings: Settings, env_file: Path | None = ENV_FILE, environ: dict |
     if name != OPENCODE:
         raise ConfigError(f"WORKSPACE_PROVIDER must be {OPENROUTER} or {OPENCODE}, got {name!r}")
     model = values.get("OPENCODE_MODEL", GO_MODEL)
-    known = GO_PRICES if model == GO_MODEL else (0, 0)          # 0: no session starts without the price
+    known = GO_MODELS.get(model, (0, 0))                        # 0: no session starts without the price
     prices = (_price(values, "OPENCODE_PRICE_INPUT_PER_MTOK", known[0]), _price(values, "OPENCODE_PRICE_OUTPUT_PER_MTOK", known[1]))
     return Provider(OPENCODE, model, prices, key, GO_CHAT_URL, plan=True)
 

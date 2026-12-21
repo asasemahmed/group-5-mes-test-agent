@@ -43,6 +43,12 @@ def test_the_env_file_is_read_and_the_environment_wins(tmp_path):
     assert all_keys(None, env, {"OPENROUTER_API_KEY": "other"}) == ("other", GO_KEY)          # also if the settings are not valid
 
 
+def test_a_known_model_needs_its_name_only():
+    provider = chosen(OPENCODE_API_KEY=GO_KEY, OPENCODE_MODEL="deepseek-v4.1-flash")
+    assert (provider.model, provider.prices, provider.plan) == ("deepseek-v4.1-flash", (0.30, 1.20), True)
+    assert json.loads(sent(provider)[0].content)["model"] == "deepseek-v4.1-flash"
+
+
 def test_another_model_needs_its_price():
     assert chosen(OPENCODE_API_KEY=GO_KEY, OPENCODE_MODEL="other").prices == (0, 0)           # no session starts with that
     priced = chosen(OPENCODE_API_KEY=GO_KEY, OPENCODE_MODEL="other", OPENCODE_PRICE_INPUT_PER_MTOK="0.2", OPENCODE_PRICE_OUTPUT_PER_MTOK="1")

@@ -11,7 +11,7 @@ There are two ways to show the agent:
 > (`LIVE_ENABLED` in `src/workspace/limits.py`). A first session with the real model answered three
 > messages correctly, one of them in Arabic: 1.4 to 6 seconds per message, $0.0015 together. Not
 > tried yet with the real model in the workspace: "Run test" and the ten ready cases. On an
-> OpenCode Go plan one request was checked and covered by the plan; a session was not tried yet.
+> OpenCode Go plan the check passed and a session with three chat messages worked (GLM-5.3 Flash).
 
 ## Before the presentation
 

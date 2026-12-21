@@ -13,8 +13,9 @@ the documents and the comparison of phase 6 (6.1, 6.2: 21 runs, no difference). 
 which only the user can set; the paid steps L2 to L4 with the user's go-ahead; and 4.2, streaming,
 which depends on L2 (`STREAM` is `False`). Added on 21.12.2026: OpenCode Go as a second provider
 of the workspace (design 10.2). Its first real request passed the check on the same day: answered
-in JSON, nothing charged, $0.00041 counted of $0.00181 reserved. A whole session on the plan is
-still open.
+in JSON, nothing charged, $0.00041 counted of $0.00181 reserved. A session with three
+chat messages on GLM-5.3 Flash worked as well ($0.00165 counted). DeepSeek V4.1 Flash can be
+chosen in `.env`; its first request is still open.
 
 ## How to read this plan
 

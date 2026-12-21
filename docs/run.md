@@ -88,6 +88,7 @@ subscription. The dashboard looks at `.env` anew for every session, so it need n
 |---|---|
 | `OPENROUTER_API_KEY` only | OpenRouter |
 | `OPENCODE_API_KEY` as well | OpenCode Go, with the same model (`glm-5.3-flash`) |
+| `OPENCODE_API_KEY` and `OPENCODE_MODEL=deepseek-v4.1-flash` | OpenCode Go with DeepSeek V4.1 Flash |
 | both keys and `WORKSPACE_PROVIDER=openrouter` | OpenRouter |
 
 1. Create the key in the [OpenCode Console](https://opencode.ai/docs/console/api/) (account menu,
@@ -100,8 +101,13 @@ subscription. The dashboard looks at `.env` anew for every session, so it need n
 On a plan the top bar says "Plan usage" instead of "Spent": what the session counts towards the
 limits. OpenCode describes Go as made for OpenCode and other coding agents with similar requests;
 whether this testing agent is welcome there is a question for OpenCode and the owner of the
-account. For another model of the plan set `OPENCODE_MODEL`, `OPENCODE_PRICE_INPUT_PER_MTOK` and
-`OPENCODE_PRICE_OUTPUT_PER_MTOK`; it must accept pictures and answer in JSON.
+account.
+
+DeepSeek V4.1 Flash works only if "Global" is allowed under Regions in the Console (Settings,
+Privacy). On workdays from 01:00 to 04:00 and 06:00 to 10:00 UTC it counts double. For any other
+model of the plan set `OPENCODE_MODEL`, `OPENCODE_PRICE_INPUT_PER_MTOK` and
+`OPENCODE_PRICE_OUTPUT_PER_MTOK`; it must accept pictures and answer in JSON. The published results
+were made with GLM-5.3 Flash, so say it if a demo uses another model.
 
 `python -m src.start --live`, single runs and the benchmark always use OpenRouter, like the
 published results.
