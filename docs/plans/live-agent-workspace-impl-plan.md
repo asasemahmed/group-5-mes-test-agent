@@ -8,9 +8,10 @@ findings of the last round were worked in afterwards without another review. Pha
 (21.12.2026, results in step 0.1). Phase 1 is done: the user approved the mock-up on 21.12.2026
 (gate 1.3) with the wish for a more beautiful screen; the new look is described in design 4.3.
 Built on 21.12.2026: phase 2 and 3, the speed control and the timing report of 4.3, phase 5 and
-the documents and the comparison of phase 6 (6.1, 6.2: 21 runs, no difference). Open: the paid
-steps L1 to L4 with the user's go-ahead (until L1 has passed, `LIVE_ENABLED` is `False`), and 4.2,
-streaming, which depends on L2 (`STREAM` is `False`).
+the documents and the comparison of phase 6 (6.1, 6.2: 21 runs, no difference). L1 has passed on
+21.12.2026 (results in step 2.9) and `LIVE_ENABLED` is `True`. Open: the credit limit on the key,
+which only the user can set; the paid steps L2 to L4 with the user's go-ahead; and 4.2, streaming,
+which depends on L2 (`STREAM` is `False`).
 
 ## How to read this plan
 
@@ -377,6 +378,20 @@ phases 1 to 3 and step 5.4 are never cut.
   `python -m src.harness.secret_scan reports/sessions` finds nothing. If the model does not
   keep to the answer format, the prompt wording is corrected and L1 is repeated once.
 - Size: S.
+- Results on 21.12.2026. Ceiling: a request that allowed a tenth of the listed price was refused
+  (HTTP 404, no endpoint within the price, no charge); the one with the configured prices cost
+  $0.000567 of $0.001806 reserved. The three messages:
+
+  | Message | Requests | What happened | Time | Cost |
+  |---|---|---|---|---|
+  | which parts are low on stock | 2 | clicked "Inventory", named the three right parts | 5.6 s | $0.000641 |
+  | reorder level of the temperature sensor | 1 | answered 4, no browser action | 1.4 s | $0.000482 |
+  | the first one in Arabic | 1 | answered in Arabic, right to left, from the open page, no browser action | 6.0 s | $0.000364 |
+
+  The page showed $0.0015, the ledger's sum. Every request cost less than its reservation ($0.0019
+  to $0.0020), and the secret scan found nothing. Two of the four requests were billed at exactly
+  the configured prices ($0.15 and $0.50 per million tokens), above the listed $0.042 and $0.184:
+  the ceiling allows the provider's dearer endpoints. Not met: the key has no credit limit yet.
 
 ## Phase 3 Numbers, cases and the oracle
 

@@ -7,10 +7,10 @@ There are two ways to show the agent:
 2. **The stage of one run**: a single run from start to end, slowed down, with a free replay
    that needs no internet. This is the fallback.
 
-> **State on 21.12.2026:** the workspace is built and tested with scripted answers. Sessions with
-> the real model are still switched off (`LIVE_ENABLED` in `src/workspace/limits.py`) until the
-> price check below has passed. Until then the workspace shows "Live sessions are switched off"
-> and offers the replay. How the real model behaves in the chat, also in Arabic, is not tried yet.
+> **State on 21.12.2026:** the price check below has passed and live sessions are switched on
+> (`LIVE_ENABLED` in `src/workspace/limits.py`). A first session with the real model answered three
+> messages correctly, one of them in Arabic: 1.4 to 6 seconds per message, $0.0015 together. Not
+> tried yet with the real model in the workspace: "Run test" and the ten ready cases.
 
 ## Before the presentation
 
