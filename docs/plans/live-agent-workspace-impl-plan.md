@@ -16,7 +16,9 @@ of the workspace (design 10.2). Its first real request passed the check on the s
 in JSON, nothing charged, $0.00041 counted of $0.00181 reserved. A session with three
 chat messages on GLM-5.3 Flash worked as well ($0.00165 counted). DeepSeek V4.1 Flash can be
 chosen in `.env`; its first request passed the same check ($0.00044 counted of $0.00391
-reserved, nothing charged). A session with it is still open.
+reserved, nothing charged). Sessions with it worked too; one test did not finish, because the
+agent went back and forth between two pages. Since then it keeps its thoughts as notes within a
+turn (design 6.6); that change is tested offline and not yet with the real model.
 
 ## How to read this plan
 

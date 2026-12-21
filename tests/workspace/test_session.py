@@ -37,6 +37,22 @@ def stock(worker, part_id="BELT-010"):
 # ---- chat ---------------------------------------------------------------------------------------------
 
 
+def test_the_agent_knows_what_it_has_read_when_it_comes_back_to_a_page(worker):
+    """More than the stock: refused, so nothing changes. The agent then went back and forth for 25 steps (21.12.2026)."""
+    steps = [*FORM[:3], {"action": "type", "element_name": "Quantity", "value": "13"}, click("Issue part"),
+             click("Inventory", thought="The issue was rejected."), click("Movements", thought="The stock is still 10."),
+             click("Inventory", thought="There is no movement."), reply("Refused, as it should be.", verdict="PASS")]
+    w = worker(steps)
+    w.ready()
+    w.say("Issue 13 belts")
+    assert w.turn(1)["reply"]["verdict"] == "PASS" and stock(w) == 10
+    texts = [s["text"] for s in w.sent()]
+    assert [i + 1 for i, text in enumerate(texts) if "exactly as it did at step" in text] == [9]
+    assert "exactly as it did at step 7." in texts[-1]
+    assert all(f'You noted: "{note}"' in texts[-1] for note in ("The issue was rejected.", "The stock is still 10.", "There is no movement."))
+    assert "1. You noted: " in texts[-1] and "\n8. You noted: " in texts[-1]
+
+
 def test_a_conversation_goes_on_in_the_same_browser(worker):
     w = worker([click("Inventory", "Open the inventory"), click("BELT-010", "Open the inventory"), reply("10 belts.", "Open the inventory"),
                 click("Work orders", "Now the work orders"), reply("Two orders.", "Now the work orders"),

@@ -94,3 +94,54 @@ def test_the_planner_keeps_the_last_reply_and_stores_every_request():
     assert planner.next_step("hi", observation(), []).action == "back" and planner.last_reply is None
     assert planner.next_step("hi", observation(), ["went back"]).action == "done" and planner.last_reply["text"] == "done"
     assert len(stored) == 2 and planner.last_request_text == stored[1] and planner.model.title == "Inventory"
+
+
+def page(title, text, value=""):
+    return SimpleNamespace(title=title, page_text=text, text_truncated=False, image_jpeg=b"x",
+                           elements_text=lambda: f'[1] textbox "Quantity" value="{value}"')
+
+
+def requests_of(steps, planner=None):
+    """What the model is sent at every step of one turn. `steps`: (thought, page the agent is on)."""
+    planner = planner or ChatPlanner(Model(), public(setup_of()))
+    planner.model.answers += [{"action": "click", "element": 1, "thought": thought} for thought, _ in steps]
+    sent = []
+    for i, (_, seen) in enumerate(steps):
+        planner.next_step("check it", seen, [f"action {k + 1}" for k in range(i)])
+        sent.append(planner.last_request_text)
+    return sent
+
+
+INVENTORY, MOVEMENTS = page("Inventory", "BELT-010 10"), page("Movements", "No movements")
+
+
+def test_the_agent_gets_its_own_notes_and_every_step_of_the_turn():
+    """Without them it did not know what it had read, and after 8 steps that it had sent the form (21.12.2026)."""
+    last = requests_of([(f"I read number {i + 1}.", page("Page", f"text {i}")) for i in range(12)])[-1]
+    assert all(f'{i}. You noted: "I read number {i}." Then: action {i}\n' in last for i in range(1, 12))
+    assert "number 12" not in last
+
+
+def test_the_agent_is_told_when_it_is_back_on_a_page_that_has_not_changed():
+    hint = "exactly as it did at step"
+    sent = requests_of([("a", INVENTORY), ("b", MOVEMENTS), ("c", INVENTORY), ("d", MOVEMENTS)])
+    assert [hint in text for text in sent] == [False, False, True, True]
+    assert f"{hint} 1." in sent[2] and f"{hint} 2." in sent[3] and 'finish with "reply"' in sent[2]
+
+
+def test_a_page_that_changed_or_was_never_left_is_not_pointed_out():
+    changed = requests_of([("a", INVENTORY), ("b", MOVEMENTS), ("c", page("Inventory", "BELT-010 8"))])
+    form = requests_of([("a", page("Form", "Quantity")), ("b", page("Form", "Quantity", "2")), ("c", page("Form", "Quantity", "2"))])
+    assert not any("exactly as it did" in text for text in changed + form)
+
+
+def test_a_new_turn_starts_without_the_notes_of_the_last_one():
+    planner = ChatPlanner(Model(), public(setup_of()))
+    requests_of([("old note", INVENTORY), ("older note", MOVEMENTS)], planner)
+    sent = requests_of([("new note", MOVEMENTS), ("x", INVENTORY)], planner)
+    assert not any("old note" in text or "older note" in text or "exactly as it did" in text for text in sent)
+    assert 'You noted: "new note"' in sent[1]
+
+
+def test_the_prompt_says_when_to_stop():
+    assert 'finish with "reply" at once' in CHAT_PROMPT

@@ -554,11 +554,16 @@ How to work:
 - If the message is unclear, ask one short question with "reply" and set "needs_user" to true.
 - A later message may correct an earlier one. Follow the latest message.
 - Do each step only once. Never submit a form twice for one request.
+- Your thoughts are your only notes of the pages you have left. Say in them what you have just
+  read, for example the stock.
+- As soon as you have seen the resulting data, finish with "reply" at once. Do not go back to a
+  page you have already checked.
 - The starting state tells you the data before any action. Use it to work out what the
   correct outcome is.
 
 Answer with exactly one JSON object and nothing else:
-{"thought": "<what you do next and why, at most 20 words, in English>", "action": "<action>", ...}
+{"thought": "<what you have just read and what you do next, at most 20 words, in English>",
+ "action": "<action>", ...}
 
 Actions:
 - click, type, select, press, scroll, back   (same form as in the experiment prompt)
@@ -589,8 +594,13 @@ WO-2026-0903 Repair Line 3 Belt Replacement: OPEN
 The user's message now:
 <the text, unchanged; for a test: "Test case", the precondition line and the task line>
 
-What you have done for this message:       (the last 8 actions of this turn, as today)
-1. click [3] "Work orders" -> the page changed; it is now "Work orders · Mini MES"
+What you have done for this message:       (every action of this turn, each with its thought)
+1. You noted: "I look for the job." Then: click [3] "Work orders" -> the page changed; it is now
+   "Work orders · Mini MES"
+
+You are back on a page that looks exactly as it did at step 2. What you noted then still holds. If
+you know the outcome, finish with "reply" now.
+                                           (only on a page it had left and that has not changed)
 
 Your last action could not be carried out: element 12 does not exist. Choose again.
                                            (only after a failed attempt; the loop's own text)
@@ -659,7 +669,14 @@ The planner keeps the conversation of the session: user messages, the agent's re
 after each turn one note made by the worker, not by the model: what was done, and, if an issue
 form left the browser, "You already submitted the issue form (part, quantity, work order). Do
 not submit it again unless the user asks for another issue." The last 8 entries go into every
-request. Within a turn the agent sees its last 8 actions. Memory ends with the session.
+request. Memory ends with the session.
+
+Within a turn the agent sees all its actions (at most 25), each with the thought it had. At first
+it saw only its last 8 actions, without the thoughts. In a live test of 21.12.2026 (issue 13
+pieces with 10 in stock) that was not enough: it did not know what it had read on the pages it had
+left, went back and forth between two of them, and after 8 such steps no longer saw that it had
+sent the form. The 25 steps ran out without a verdict. The experiment's agent (`src/agent/`) is
+unchanged.
 
 ### 6.7 After a failed turn
 

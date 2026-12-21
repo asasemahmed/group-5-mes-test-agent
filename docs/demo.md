@@ -14,8 +14,10 @@ There are two ways to show the agent:
 > found (9 steps, 26 s), the same numbers without the bug got a PASS (9 steps, 26 s). One test did
 > not finish: 13 pieces were to be issued with 10 in stock. The issue was refused as it should be,
 > but the agent then went back and forth between "Inventory" and "Movements" until its 25 steps
-> were used up. In a talk, keep the quantity at or below the stock. The other ready cases were not
-> tried yet with the real model.
+> were used up. Since then the agent keeps notes of what it has read and is told when it returns to
+> a page that has not changed. This is tested offline, not yet with the real model: try such a case
+> once before you show it, or keep the quantity at or below the stock. The other ready cases were
+> not tried yet with the real model.
 
 ## Before the presentation
 
@@ -156,7 +158,8 @@ The agent gets this task (bug DEF-03 switched on: 4 belts leave the stock when 2
 What the longer test also shows, if asked: the agent keeps no notes between steps, only its
 last actions. A first version of this task asked it to collect two facts on different pages
 before acting; it went back and forth between the two pages until its 30 steps ran out. That
-is a known weakness of agents without memory, and it is why the task is now one path.
+is a known weakness of agents without memory, and it is why the task is now one path. (The agent of
+the live workspace does keep such notes since 21.12.2026.)
 
 ### The short test, SP-03
 

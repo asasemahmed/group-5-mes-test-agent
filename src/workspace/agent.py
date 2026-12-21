@@ -2,19 +2,22 @@
 
 It uses the experiment's agent loop, observer and actuator unchanged. Only what a conversation
 needs is new: a prompt that knows a user, a message with the conversation in it, the action
-"reply", and a planner that remembers. The business rules are taken word for word from the
-experiment's prompt.
+"reply", and a planner that remembers: the conversation, and within a turn every step with the
+agent's own thought. Without its thoughts it did not know what it had read on the pages it had
+left, and went back to them until its steps were used up. The business rules are taken word for
+word from the experiment's prompt.
 """
 
 import re
 
 from src.agent.planner import PlanError, Step, parse_step
-from src.agent.prompts import HISTORY_STEPS, SYSTEM_PROMPT
+from src.agent.prompts import SYSTEM_PROMPT
 from src.claims import CLAIMS
 from src.workspace.setup import starting_state_text
 
 RULES = "\n".join(line for line in SYSTEM_PROMPT.splitlines() if re.match(r"R\d ", line))
 MEMORY_ENTRIES, ENTRY_CHARS = 8, 300
+NOTE_CHARS = 200
 MAX_REPLY_CHARS = 1200
 USED_KEY = "the answer was not usable"
 
@@ -31,11 +34,13 @@ How to work:
 - If the message is unclear, ask one short question with "reply" and set "needs_user" to true.
 - A later message may correct an earlier one. Follow the latest message.
 - Do each step only once. Never submit a form twice for one request.
+- Your thoughts are your only notes of the pages you have left. Say in them what you have just read, for example the stock.
+- As soon as you have seen the resulting data, finish with "reply" at once. Do not go back to a page you have already checked.
 - The starting state tells you the data before any action. Use it to work out what the correct outcome is.
 - To test something the application must refuse, try it the way a user would, and look at the page of the part or work order it is about.
 
 Answer with exactly one JSON object and nothing else:
-{{"thought": "<what you do next and why, at most 20 words, in English>", "action": "<action>", ...}}
+{{"thought": "<what you have just read and what you do next, at most 20 words, in English>", "action": "<action>", ...}}
 
 Actions:
 - {{"action": "click", "element": <number>}}
@@ -57,14 +62,19 @@ _MESSAGE_TAIL = "\n\nWhat you have done for this message:"
 
 
 def build_chat_message(conversation: list[tuple[str, str]], known: dict, message: str, observation, history: list[str],
-                       error: str | None = None) -> str:
+                       error: str | None = None, notes: dict[int, str] | None = None, seen_at: int | None = None) -> str:
     """The user message of one step (design 6.2). `known` is a public setup: the hidden bug and the
-    expected outcome are not among the arguments, so they cannot get into the text."""
+    expected outcome are not among the arguments, so they cannot get into the text.
+    `notes`: the agent's thought per entry of `history`. `seen_at`: the step at which it already
+    was on this very page, if it has come back and nothing has changed."""
     recent = [f"{who}: {text[:ENTRY_CHARS]}" for who, text in conversation[-MEMORY_ENTRIES:]]
     parts = ["Conversation so far:", *(recent or ["(this is the first message)"]), "",
              "Starting state of the data:", starting_state_text(known), "", _MESSAGE_HEAD + message + _MESSAGE_TAIL]
-    first = max(0, len(history) - HISTORY_STEPS)
-    parts += [f"{first + i + 1}. {entry}" for i, entry in enumerate(history[first:])] or ["Nothing yet."]
+    noted = [f'You noted: "{notes[i]}" Then: ' if notes and notes.get(i) else "" for i in range(len(history))]
+    parts += [f"{i + 1}. {note}{entry}" for i, (note, entry) in enumerate(zip(noted, history))] or ["Nothing yet."]
+    if seen_at:
+        parts += ["", f"You are back on a page that looks exactly as it did at step {seen_at}. What you noted then still holds. "
+                      'If you know the outcome, finish with "reply" now.']
     if error:
         parts += ["", f"Your last action could not be carried out: {error}. Choose again."]
     parts += ["", f'Current page: "{observation.title}"', "Interactive elements:", observation.elements_text(), "",
@@ -120,15 +130,34 @@ class ChatPlanner:
         self.conversation: list[tuple[str, str]] = []
         self.last_request_text = ""
         self.last_reply: dict | None = None
+        self._notes: dict[int, str] = {}   # this turn's thoughts and pages, by the number of steps done before
+        self._pages: dict[int, tuple] = {}
 
     def remember(self, who: str, text: str) -> None:
         self.conversation.append((who, text))
 
     def next_step(self, message: str, observation, history: list[str], error: str | None = None) -> Step:
         """Ask the model for one action. Raises PlanError for an invalid answer, LLMError if none came."""
-        self.last_request_text = build_chat_message(self.conversation, self.known, message, observation, history, error)
+        done = len(history)
+        if done == 0:                      # a new turn
+            self._notes, self._pages = {}, {}
+        self._pages[done] = (observation.title, observation.page_text, observation.elements_text())
+        self.last_request_text = build_chat_message(self.conversation, self.known, message, observation, history, error,
+                                                    self._notes, self._seen_at(done))
         self.on_request(self.last_request_text)
         self.model.title = observation.title
         answer, _ = self.model.chat_json(CHAT_PROMPT, self.last_request_text, observation.image_jpeg)
         step, self.last_reply = parse_chat_step(answer, self.keys)
+        self._notes[done] = " ".join(step.thought.split())[:NOTE_CHARS]
         return step
+
+    def _seen_at(self, done: int) -> int | None:
+        """The step at which the agent was on the same page with the same content, if it was on
+        another one since. A page that it has not left (a form being filled in) does not count."""
+        left = False
+        for earlier in range(done - 1, -1, -1):
+            same = self._pages.get(earlier) == self._pages[done]
+            if same and left:
+                return earlier + 1
+            left = left or not same
+        return None
