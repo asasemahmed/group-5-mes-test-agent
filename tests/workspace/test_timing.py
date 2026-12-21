@@ -11,7 +11,7 @@ def test_the_pause_of_a_step_and_the_report(worker, capsys, pace, at_most_ms):
     w = worker([click("Inventory"), click("Work orders"), reply("ok")], pace=pace)
     w.wait_for("state_applied")
     w.send("message", text="look around")
-    w.wait_for("turn_ended")
+    w.turn(1)                                                             # turn.json follows the event a moment later
     turns = timing.load(w.folder)
     shown = [step["shown_ms"] for step in turns[0]["steps"]]
     assert len(shown) == 3 and shown[2] == 0                              # an answer needs no pause
