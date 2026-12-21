@@ -60,3 +60,20 @@ def test_live_demo_starts_nothing_without_a_key(monkeypatch):
 def test_demo_and_live_cannot_be_combined():
     with pytest.raises(SystemExit):
         start.main(["--demo", "--live"])
+
+
+def test_the_workspace_is_opened_last_so_it_is_in_front(monkeypatch):
+    class Child:
+        pid, returncode = 1, 0
+
+        def poll(self):
+            return 0
+
+    opened = []
+    monkeypatch.setattr(start, "port_in_use", lambda port: False)
+    monkeypatch.setattr(start, "wait_for_port", lambda port, process: True)
+    monkeypatch.setattr(start, "start", lambda command: Child())
+    monkeypatch.setattr(start, "kill_tree", lambda pid: None)
+    monkeypatch.setattr(start.webbrowser, "open", opened.append)
+    assert start.main([]) == 1                                       # the children "ended" at once
+    assert opened == ["http://127.0.0.1:8080", "http://127.0.0.1:8000"]

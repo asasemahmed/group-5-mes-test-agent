@@ -1,4 +1,4 @@
-/* The live stage: the agent's browser as video, its steps as a log.
+/* The stage of one run: the agent's browser as video, its steps as a log.
    Colours of the shop floor: control-cabinet grey, signal yellow for the agent,
    inspection steel-blue for the oracle, andon green and red for the verdict. */
 :root {
@@ -50,6 +50,10 @@ a { color: inherit; }
 .links a { text-decoration: none; }
 .links a:hover { color: #fff; text-decoration: underline; }
 
+/* what the viewer must know when no real model is at work */
+.kind { margin: 0; padding: 8px 20px; background: var(--signal); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.4; }
+.stage:has(.kind:not([hidden])) .window { max-width: calc((100vh - 186px) * 1.6); }
+
 /* ---- the browser ---------------------------------------------------------------------------- */
 .floor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 430px); min-height: 0; }
 .view { display: flex; align-items: center; justify-content: center; padding: 28px; min-height: 0; min-width: 0; }
@@ -58,10 +62,10 @@ a { color: inherit; }
 .window-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 38px; padding: 0 14px;
   background: #ECEDE9; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .addr { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.live { display: flex; align-items: center; gap: 7px; font: 700 13px/1 var(--din); color: var(--stop); }
-.live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--stop); }
-.live.ended { color: var(--muted); }
-.live.ended::before { background: var(--muted); }
+.flag { display: flex; align-items: center; gap: 7px; font: 700 13px/1 var(--din); color: var(--muted); }
+.flag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--hold); }
+.stage[data-kind="live"] .flag:not(.ended) { color: var(--stop); }          /* red only for a real model at work */
+.stage[data-kind="live"] .flag:not(.ended)::before { background: var(--stop); }
 .screen { position: relative; aspect-ratio: 1280 / 800; background: #F4F6F8; }
 .screen img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .waiting { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }

@@ -302,3 +302,67 @@ def test_the_dark_theme_is_kept(page, dashboard_url):
     page.reload()
     assert page.locator("html").get_attribute("data-theme") == "dark" and page.inner_text("#theme") == "Light"
     page.click("#theme")
+
+
+# ---- for everybody: contrast and keyboard ------------------------------------------------------------------
+
+# Every visible text with less contrast than 4.5 to 1 against what is really behind it (large text: 3 to 1).
+CONTRAST = """() => {
+  const parse = (text) => { const p = text.match(/[\\d.]+/g).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; };
+  const over = (top, below) => [0, 1, 2].map((i) => top[i] * top[3] + below[i] * (1 - top[3])).concat(1);
+  const light = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const weak = new Set(), walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const el = walker.currentNode.parentElement;
+    if (!walker.currentNode.textContent.trim() || !el.getClientRects().length || el.closest('.who, option, script, svg, :disabled')) continue;
+    const behind = []; let see = 1;
+    for (let at = el; at; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      see *= Number(style.opacity);
+      behind.unshift(parse(style.backgroundColor));
+    }
+    const ground = behind.reduce((below, top) => over(top, below), [255, 255, 255, 1]);
+    const style = getComputedStyle(el), ink = parse(style.color);
+    const seen = over([ink[0], ink[1], ink[2], ink[3] * see], ground);
+    const [a, b] = [light(seen), light(ground)].sort((x, y) => y - x), ratio = (a + 0.05) / (b + 0.05);
+    const size = parseFloat(style.fontSize), large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+    if (ratio < (large ? 3 : 4.5)) weak.add(`${el.className || el.id || el.tagName} "${el.textContent.trim().slice(0, 24)}" ${ratio.toFixed(2)}`);
+  }
+  return [...weak];
+}"""
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_every_text_has_enough_contrast(page, dashboard_url, theme):
+    page.add_init_script(f"localStorage.setItem('workspace-theme', '{theme}')")
+    weak = {}
+    for state in MOCK_STATES:
+        look(page, dashboard_url, state)
+        assert page.evaluate("document.documentElement.dataset.theme || 'light'") == theme
+        if found := page.evaluate(CONTRAST):
+            weak[state] = found
+    assert weak == {}
+    page.evaluate("document.querySelector('.composer').insertAdjacentHTML('beforeend', '<p style=\"color: #999; background: #aaa\">weak</p>')")
+    assert len(page.evaluate(CONTRAST)) == 1
+
+
+@pytest.mark.parametrize("state", ["ready", "setup", "verdict", "limit"])
+def test_every_control_is_reached_with_the_keyboard_and_shows_it(page, dashboard_url, state):
+    look(page, dashboard_url, state)
+    name = "(el) => el.id || el.getAttribute('aria-label') || el.name || el.textContent.trim().slice(0, 30)"
+    # one stop per group of radio buttons and one for a list of options: the arrow keys do the rest
+    wanted = page.evaluate(f"""() => [...document.querySelectorAll('.app :is(a[href], button, select, input, textarea, [tabindex="0"])')]
+        .filter((el) => el.getClientRects().length && !el.disabled && el.tabIndex >= 0 && (el.type !== 'radio' || el.checked)).map({name})""")
+    reached, invisible = [], []
+    page.evaluate("document.activeElement.blur()")
+    for _ in range(len(wanted) + 12):
+        page.keyboard.press("Tab")
+        found = page.evaluate(f"""() => {{ const el = document.activeElement; if (el === document.body) return null;
+            const marked = [el, el.parentElement, el.closest('.composer')].some((at) => at && (getComputedStyle(at).outlineStyle !== 'none' || getComputedStyle(at).boxShadow !== 'none'));
+            return [({name})(el), marked]; }}""")
+        if found:
+            reached.append(found[0])
+            if not found[1]:
+                invisible.append(found[0])
+    assert [w for w in wanted if w not in reached] == [] and invisible == []

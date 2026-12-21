@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live · {{ run.scenario_id if run and run.scenario_id else 'run' }} · MES test bench</title>
+  <title>Run {{ run.scenario_id if run and run.scenario_id else '' }} · MES test bench</title>
   <link rel="stylesheet" href="/static/live.css">
 </head>
 <body>
 <div class="stage" id="stage" data-path="{{ path }}">
+  <div class="top">
   <header class="bar">
     <span class="lamp" id="lamp" data-state="running" role="img" aria-label="Run status"></span>
     <div class="task">
@@ -25,16 +26,18 @@
     {% endif %}
     <nav class="links"><a href="/runs/{{ path | urlencode }}">Details</a><a href="/">Workspace</a><a href="/bench">Test bench</a></nav>
   </header>
+  <p class="kind" id="kind" hidden></p>
+  </div>
 
   <main class="floor">
-    <section class="view" aria-label="The agent's browser, live">
+    <section class="view" aria-label="The browser of the run">
       <div class="window">
         <div class="window-bar">
           <span class="addr" id="addr">Mini MES</span>
-          <span class="live" id="live-flag">Live</span>
+          <span class="flag" id="flag" hidden></span>
         </div>
         <div class="screen">
-          <img id="frame" alt="Live picture of the browser the agent works in" hidden>
+          <img id="frame" alt="Picture of the browser" hidden>
           <p class="waiting" id="waiting">The browser is starting.</p>
         </div>
       </div>

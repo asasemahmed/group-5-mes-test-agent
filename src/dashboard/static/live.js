@@ -1,4 +1,4 @@
-// The live stage (live.html): plays the run's pictures as video and turns its events into a log.
+// The stage of one run (live.html): plays the run's pictures as video and turns its events into a log.
 (function () {
   "use strict";
 
@@ -12,6 +12,14 @@
     over_issue_accepted: "Over-issue accepted", movement_log_wrong: "Movement log wrong",
     low_stock_warning_missing: "Low-stock warning missing", low_stock_warning_unexpected: "Unexpected low-stock warning",
     other: "Other problem" };
+  // What drove the run, decided by the server from the run's spec.json. Only a real model is called live.
+  var KINDS = {
+    live: { flag: "Live", ended: "Live run, ended", chip: "" },
+    recorded: { flag: "Replay", ended: "Replay, ended", chip: "Replay of recorded answers", band: "Replay of a recorded run. Not a live model." },
+    scripted: { flag: "Scripted", ended: "Scripted, ended", chip: "Scripted test answers", band: "Scripted test answers. Not a model." },
+    script: { flag: "Script", ended: "Script, ended", chip: "", band: "A Playwright script, slowed down." },
+    unknown: { flag: "Run", ended: "Run, ended", chip: "" }
+  };
   var JUDGES = { oracle: "the oracle", model: "the model", script: "the script's assertions" };
   var NO_VERDICT = { model_unreachable: "The model's answer could not be read, twice.",
     step_retries_exhausted: "A step failed too often.", timeout: "The time for the test ran out.",
@@ -34,7 +42,7 @@
     waiting: document.getElementById("waiting"), lamp: document.getElementById("lamp"),
     clock: document.getElementById("clock"), scenario: document.getElementById("scenario"),
     instruction: document.getElementById("instruction"), chips: document.getElementById("chips"),
-    addr: document.getElementById("addr"), live: document.getElementById("live-flag"),
+    addr: document.getElementById("addr"), flag: document.getElementById("flag"), kind: document.getElementById("kind"),
     progress: document.getElementById("progress"), stop: document.getElementById("stop")
   };
   var state = { start: null, end: null, finished: false };
@@ -219,13 +227,20 @@
   function header(run) {
     var events = run.events || [];
     var start = events.filter(function (e) { return e.type === "start"; })[0];
+    var kind = KINDS[run.kind] || KINDS.unknown;
+    stage.dataset.kind = KINDS[run.kind] ? run.kind : "unknown";
+    els.flag.textContent = run.finished ? kind.ended : kind.flag;
+    els.flag.classList.toggle("ended", Boolean(run.finished));
+    els.flag.hidden = false;
+    els.kind.textContent = kind.band || "";
+    els.kind.hidden = !kind.band;
     if (start) {
       state.start = start.at;
       els.scenario.textContent = start.scenario;
       els.instruction.textContent = start.instruction;
       var chips = [APPROACHES[start.approach] || start.approach,
         start.defect_state === "defect" ? "Defect on" : "Defect off"];
-      if (start.model) chips.push(start.replay ? "Replay of recorded answers" : start.model.replace(/^.*\//, ""));
+      if (start.model) chips.push(start.replay ? kind.chip || "Stored answers" : start.model.replace(/^.*\//, ""));
       var html = chips.map(function (c, i) {
         return "<li" + (i === 1 && start.defect_state === "defect" ? ' class="defect"' : "") + ">" + esc(c) + "</li>";
       }).join("");
@@ -240,10 +255,8 @@
       state.end = end ? end.at : null;
       var verdict = run.verdict || run.status;
       els.lamp.dataset.state = verdict === "PASS" || verdict === "FAIL" ? verdict : "other";
-      els.live.textContent = "Ended";
-      els.live.classList.add("ended");
       if (els.stop) els.stop.hidden = true;
-      if (els.frame.hidden) els.waiting.textContent = "This run has no live picture.";
+      if (els.frame.hidden) els.waiting.textContent = "This run has no picture.";
     }
   }
 

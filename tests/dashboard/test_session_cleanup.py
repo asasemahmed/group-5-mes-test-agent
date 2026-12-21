@@ -127,3 +127,16 @@ def test_end_session_does_not_wait_for_a_stuck_worker(manager):
 def test_the_url_of_a_session_is_the_workspace(manager):
     job = manager.begin()
     assert manager.status()["page"] == "/" and manager.status()["name"] == "Live session" and urlparse(job.path).path.startswith("sessions/")
+
+
+@pytest.mark.parametrize("which", ["launcher", "interpreter"])
+def test_a_launcher_or_its_interpreter_is_killed_alone(manager, which):
+    """In a Windows virtual environment python.exe only starts the real interpreter as its child."""
+    job = manager.begin()
+    until(lambda: events(job, "state_applied"))
+    interpreter = state(job)["worker"]["pid"]
+    if interpreter == job.process.pid:
+        pytest.skip("this Python has no launcher")
+    before, port = noted(job), port_of(state(job)["mes"])
+    psutil.Process(job.process.pid if which == "launcher" else interpreter).kill()
+    assert_nothing_left(manager, job, before, port)

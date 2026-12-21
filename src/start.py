@@ -1,7 +1,7 @@
 """Start everything with one command: the dashboard, a mini MES to look at, and a demo if asked.
 
 Usage (with the virtual environment active, in the repository folder):
-    python -m src.start                    dashboard (port 8000) and mini MES (port 8080), opened in the browser
+    python -m src.start                    live workspace (port 8000) and a mini MES (port 8080), opened in the browser
     python -m src.start --demo             the same, then the free offline demo (replay of DEMO-01)
     python -m src.start --live             the same, then the demo with the real model (about $0.006)
     python -m src.start --defects DEF-03   the mini MES on port 8080 with a defect switched on
@@ -134,9 +134,9 @@ def main(argv: list[str] | None = None) -> int:
                       file=sys.stderr)
                 mes_url = None
 
-        show(dashboard_url)
         if mes_url:
             show(mes_url)
+        show(dashboard_url)                      # last, so the live workspace is the tab in front
 
         if args.demo or args.live:
             run_id = demo_run_id()

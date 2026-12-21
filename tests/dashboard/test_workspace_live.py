@@ -291,3 +291,49 @@ def test_live_sessions_that_are_switched_off_say_so(site, open_page, monkeypatch
     assert page.locator("#run").is_disabled() and page.locator("#send").is_disabled()
     page.locator("#cover").get_by_role("button", name="Play the recorded run (replay)").click()
     page.wait_for_url("**/live/adhoc/DEMO-01-*")
+
+
+def test_the_band_says_who_is_waited_for(site, open_page):
+    s = site([click("Inventory"), reply("Three parts are low.")], hooks={"slow_action_s": 2, "slow_oracle_s": 2})
+    page = open_page(s.url)
+    start(page)
+    say(page, "look")
+    phase(page, "acting")
+    page.wait_for_timeout(1000)
+    assert page.locator("#tower .on").all_inner_texts() == ["Browser"] and 'Click "Inventory"' in page.inner_text("#headline")
+    phase(page, "oracle")
+    page.wait_for_timeout(1000)
+    assert page.locator("#tower .on").all_inner_texts() == ["Oracle"]
+    assert "Reading the database, the API and the page" in page.inner_text(".band")
+    phase(page, "your_turn")
+    assert "every rule holds" in page.inner_text("#messages")
+
+
+def test_data_that_cannot_be_read_and_a_message_queued_during_a_test(site, open_page):
+    s = site([click("Inventory"), reply("Looks fine.", verdict="PASS", delay_s=1.5), reply("The chat answer.")], hooks={"unreadable": [False, True]})
+    page = open_page(s.url)
+    page.locator("#cover").get_by_role("button", name="Run test").click()
+    phase(page, "acting")
+    say(page, "and now a question")
+    page.wait_for_selector(".messages .queued")
+    page.wait_for_selector(".agent-says >> text=The chat answer.")
+    phase(page, "your_turn", "verdict")
+    for _ in range(2):                                                 # the same after a reload
+        assert "could not be read" in page.inner_text("#messages") and "every rule holds" not in page.inner_text("#messages")
+        page.reload()
+        page.wait_for_selector(".agent-says >> text=The chat answer.")
+
+
+def test_a_late_answer_about_other_numbers_is_not_shown(site, open_page):
+    page = open_page(site([]).url)
+    held = []
+    page.route("**/api/workspace/expected", lambda route: held.append(route) if not held else route.continue_())
+    page.click("#edit")
+    stock = page.locator("#numbers [name=stock]")
+    for value in ("5", "30"):
+        stock.fill(value)
+        stock.press("Tab")
+    page.wait_for_function("document.querySelector('#expect').textContent.includes('stock 28')")
+    held[0].continue_()
+    page.wait_for_timeout(500)
+    assert "stock 28" in page.inner_text("#expect")

@@ -8,12 +8,13 @@ never as a server error.
 
 import csv
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from src.agent.presenter import EVENTS_FILE, FRAME_FILE, LIVE_DIR
 from src.benchmark.manifest import MANIFEST_FILE
 from src.harness.proctree import is_same_process
 from src.harness.records import RUN_FILE, STATUS_CANCELLED, TRACE_FILE, VERDICTS, read_jsonl
+from src.harness.spec import APPROACHES, SPEC_FILE
 
 PROGRESS_FILE = "progress.json"
 SUMMARY_FILE = "summary.json"
@@ -23,6 +24,8 @@ SCREENSHOTS = "screenshots"
 FILE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 MAX_PATH_CHARS, MAX_SEGMENT_CHARS = 1000, 200
 FORBIDDEN_CHARS = set('\\<>:"|?*') | {chr(c) for c in range(32)}  # not possible in a Windows file name
+DEMO_NOTE = "demo: the run was slowed down and shown live"             # what the worker writes for every demo run
+DEMO_KINDS = {"recorded": " (replay of a recorded run)", "scripted": " (scripted answers)", "script": " (a script)"}
 RESUMABLE = ("stopped", "stopped_cost", "interrupted", "failed")
 
 
@@ -99,6 +102,27 @@ class Store:
 
     # ---- single runs ------------------------------------------------------------------------
 
+    def kind(self, folder: Path) -> str:
+        """What drove a run: `live` (the real model), `recorded` (its stored answers), `scripted`
+        (answers written for a test), `script` (Playwright), or `unknown`."""
+        spec = _read_json(folder / SPEC_FILE)
+        if not spec or spec.get("approach") not in APPROACHES:
+            return "unknown"
+        if spec["approach"] == "playwright_baseline":
+            return "script"
+        answers = spec.get("fake_llm")
+        if not answers:
+            return "live"
+        return "recorded" if PureWindowsPath(str(answers)).parts[-3:-1] == ("data", "demo") else "scripted"
+
+    @staticmethod
+    def note(text: str, kind: str) -> str:
+        """One note of a run in one line. The worker says "shown live" for every demo run, also for replays."""
+        first = text.splitlines()[0] if text.strip() else ""
+        if kind == "live" or not first.startswith(DEMO_NOTE):
+            return first
+        return "demo: the run was slowed down and shown on the stage" + DEMO_KINDS.get(kind, "") + first[len(DEMO_NOTE):]
+
     def run(self, relative: str) -> dict | None:
         """Status, verdict, attempts and the latest screenshot of one run folder."""
         folder = self.resolve(relative)
@@ -112,7 +136,7 @@ class Store:
         phases = _dict(timing.get("phases"))
         status = record.get("status")
         claim, oracle, model = record.get("claim"), record.get("oracle_verdict"), record.get("model_verdict")
-        notes = record.get("notes") if isinstance(record.get("notes"), list) else []
+        notes, kind = record.get("notes") if isinstance(record.get("notes"), list) else [], self.kind(folder)
         return {
             "path": relative, "run_id": record.get("run_id"), "experiment_id": record.get("experiment_id"),
             "scenario_id": record.get("scenario_id"), "approach": record.get("approach"),
@@ -126,7 +150,7 @@ class Store:
             "screenshot_url": f"/files/{relative}/{SCREENSHOTS}/{shots[-1]}" if shots else None,
             "trace": trace, "act_s": _number(phases.get("act")), "end_to_end_s": _number(timing.get("end_to_end")),
             "calls": usage.get("calls") or 0, "cost_usd": _number(usage.get("cost_usd")),
-            "notes": [str(n).splitlines()[0] if str(n).strip() else "" for n in notes],
+            "notes": [self.note(str(n), kind) for n in notes], "kind": kind,
             "started_at": record.get("started_at"), "finished_at": record.get("finished_at"),
             "live": (folder / LIVE_DIR).is_dir(),
             # "running" is a status too: a run is over only with a verdict, a cancellation or its last save
@@ -135,9 +159,9 @@ class Store:
 
     def live(self, relative: str) -> dict:
         """What a demo run wrote for the stage page: its events and the version of its latest picture."""
-        folder = self.resolve(relative) / LIVE_DIR
-        events = [e for e in read_jsonl(folder / EVENTS_FILE) if isinstance(e, dict)] if folder.is_dir() else []
-        return {"events": events, "frame_version": self.frame_version(relative)}
+        folder = self.resolve(relative)
+        events = [e for e in read_jsonl(folder / LIVE_DIR / EVENTS_FILE) if isinstance(e, dict)] if (folder / LIVE_DIR).is_dir() else []
+        return {"events": events, "frame_version": self.frame_version(relative), "kind": self.kind(folder)}
 
     def frame_path(self, relative: str) -> Path:
         return self.resolve(relative) / LIVE_DIR / FRAME_FILE
