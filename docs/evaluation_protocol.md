@@ -200,6 +200,22 @@ unchanged (tags `mes-v1` and `agent-v1`).
   between those pages until the step limit (30 steps). The task was rewritten as one path.
   The scored tasks do not ask for this.
 
+### Added on 2026-12-21: the live workspace
+
+- `src/workspace/` and new dashboard pages let people chat with the agent and test cases with
+  changed numbers ([architecture.md](architecture.md), "Live session"). Nothing of it is scored
+  and no number of it belongs to the experiment.
+- Unchanged: the experiment's prompt and observer (`tests/workspace/test_frozen.py` compares
+  their hashes with the published ones), the scenarios, the data files, the oracle, the scoring
+  and the commands `src.benchmark.runner` and `src.agent.runner`. The 18 offline benchmark runs
+  and three single runs were recorded before and after the work and compared with
+  `python -m src.workspace.compare`: no difference in status, class, claim, error kind, notes,
+  steps or evidence.
+- The workspace's agent uses its own chat prompt, up to 25 steps, 2 retries, 240 seconds and
+  1500 tokens per answer. Its results say nothing about the approaches of the experiment.
+- A benchmark's `inputs_hash` covers all of `src/` and `data/`, so a benchmark started after
+  this date has another `inputs_hash` than the published one, although what it runs is the same.
+
 ## Limitations
 
 - The system under test is our own mini MES on SQLite, not independent production software.

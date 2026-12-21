@@ -352,9 +352,14 @@ def test_a_worker_nobody_registers_starts_nothing(tmp_path, monkeypatch, worker)
     seen = set()
     deadline = time.monotonic() + 14
     while w.process.poll() is None and time.monotonic() < deadline:
-        seen.update(alive_descendants(w.process.pid))
+        for pid in alive_descendants(w.process.pid):
+            try:
+                seen.add(" ".join(psutil.Process(pid).cmdline()))
+            except psutil.Error:
+                pass
         time.sleep(0.1)
-    assert w.process.returncode == 3 and not seen and not w.events()
+    # in a Windows virtual environment the worker itself is the child of python.exe
+    assert w.process.returncode == 3 and not [c for c in seen if "src.workspace.session" not in c] and not w.events()
 
 
 # ---- secrets ------------------------------------------------------------------------------------------------------------

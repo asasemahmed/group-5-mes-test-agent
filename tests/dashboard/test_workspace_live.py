@@ -113,6 +113,7 @@ def test_one_click_from_the_first_screen_to_the_verdict(site, open_page):
     s = site([*FORM, FOUND])
     page = open_page(s.url, (1280, 720))
     assert "Double deduction" in page.inner_text("#cover") and page.evaluate(LAYOUT) == []
+    assert page.locator("#mode").is_hidden()                            # no label before there is something to label
     page.locator("#cover").get_by_role("button", name="Run test").click()
     phase(page, "acting")
     assert page.locator("#picture").is_visible() and page.evaluate("document.querySelector('#picture').naturalWidth") == 1280

@@ -45,7 +45,9 @@ locally on a laptop:
   independently of what the agent says,
 - a **benchmark** that runs a scripted baseline and two agent variants on the same cases and
   computes the metrics,
-- a **dashboard** to start, watch and stop runs from the browser.
+- a **live workspace** in the browser: watch the agent work, chat with it, change the numbers
+  and the hidden bug, and compare what it says with what the oracle finds,
+- a **test bench** page to start, watch and stop runs and benchmarks.
 
 **Demo video** (1.5 minutes): the agent runs the longer test DEMO-01 live with the real model
 and says PASS; the oracle reads the database and finds the bug (stock 6 instead of 8).
@@ -172,15 +174,23 @@ to records or logs. All other settings have defaults in `src/config.py`.
 
 ## 7. The four commands
 
-To start everything at once (the dashboard and a mini MES, `--demo` adds the free offline demo):
+To start everything at once (the live workspace and a mini MES; `--demo` adds the free offline
+demo):
 
 ```bash
 python -m src.start
 ```
 
+<img src="docs/images/workspace.png" alt="The live workspace after the test Double deduction: the agent's browser in the middle, its steps in the chat on the right, and below, Agent says FAIL and Oracle says FAIL, wrong balance." width="900" />
+
+The picture shows a test with scripted answers, as the label in the top bar says. In the
+workspace, "Run test" lets the agent test one case, the chat takes requests in plain
+language, and "Edit" changes the stock, the reorder level, the quantity, the work order and the hidden
+bug. How to show it in a presentation: [docs/demo.md](docs/demo.md).
+
 Ctrl+C stops it all. Every command one by one: [docs/run.md](docs/run.md).
 
-**1. Run the tests** (offline, free, a few minutes):
+**1. Run the tests** (offline, free, about ten minutes):
 
 ```bash
 python -m pytest
@@ -196,9 +206,9 @@ python -m src.agent.runner --scenario SP-03 --approach playwright_baseline --def
 python -m src.agent.runner --scenario SP-03 --approach agent_with_verification --defect on --headed
 ```
 
-To watch a run live, add `--demo` (or tick "Demo" in the dashboard): the dashboard's stage page
+To watch such a run, add `--demo` (or tick "Demo" at `/bench`): the dashboard's stage page
 shows the agent's browser as video, with the agent's cursor, next to a log of its thoughts,
-actions and the verdict. How to show it in a presentation: [docs/demo.md](docs/demo.md).
+actions and the verdict.
 `DEMO-01` is a longer workflow made for demos (about 12 steps): find the job, issue from the
 job's page, then check the result in four places.
 
@@ -217,7 +227,7 @@ continues it later. A human intervention is recorded with
 `--output-dir <folder> --note-intervention "what was done"`. Each experiment folder holds
 `experiment.json` (manifest), `progress.json`, `results.csv` and `summary.json`.
 
-**4. Open the dashboard** and do all of the above from the browser:
+**4. Open the dashboard**, with the live workspace at `/` and all of the above at `/bench`:
 
 ```bash
 python -m src.dashboard          # http://127.0.0.1:8000, reachable from this computer only
@@ -230,7 +240,8 @@ about a minute): `python -m src.harness.measure_speed`.
 ## 8. Repository structure
 
 ```text
-data/                     parts, work orders, defects, settings of the published experiment
+data/                     parts, work orders, defects, settings of the published experiment,
+                          the ready cases of the workspace
 docs/
   run.md                  every command to run the project, and the start command
   architecture.md         how the system is built
@@ -252,7 +263,8 @@ src/
   baseline/               conventional Playwright scripts
   oracle/                 database, API and page inspectors, rules, verdict
   benchmark/              runner, scoring, metrics
-  dashboard/              local web dashboard
+  workspace/              the live session: chat, cases, numbers, budget, oracle after a test
+  dashboard/              local web pages: live workspace, test bench, stage of a run
 tests/                    offline tests for every part; tests/live needs the key
 reports/                  run folders (local only, ignored by git)
 ```

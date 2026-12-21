@@ -7,7 +7,10 @@ Status: proposed on 21.12.2026. The review ended after four rounds without accep
 findings of the last round were worked in afterwards without another review. Phase 0 is done
 (21.12.2026, results in step 0.1). Phase 1 is done: the user approved the mock-up on 21.12.2026
 (gate 1.3) with the wish for a more beautiful screen; the new look is described in design 4.3.
-Phase 2 has started.
+Built on 21.12.2026: phase 2 and 3, the speed control and the timing report of 4.3, phase 5 and
+the documents and the comparison of phase 6 (6.1, 6.2: 21 runs, no difference). Open: the paid
+steps L1 to L4 with the user's go-ahead (until L1 has passed, `LIVE_ENABLED` is `False`), and 4.2,
+streaming, which depends on L2 (`STREAM` is `False`).
 
 ## How to read this plan
 

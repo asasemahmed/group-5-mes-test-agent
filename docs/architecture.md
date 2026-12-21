@@ -48,7 +48,8 @@ that could fail.
 | Baseline | `src/baseline/` | One conventional Playwright script per scenario with fixed selectors. |
 | Oracle | `src/oracle/` | Reads the database, the API and the rendered page after the run and checks the business rules. Never uses the model, never writes. |
 | Benchmark | `src/benchmark/` | Plans and runs an experiment, scores every run and computes the metrics. |
-| Dashboard | `src/dashboard/` | Local web page to start, watch and stop runs and to read the results. |
+| Live workspace | `src/workspace/` | A session that stays open: chat with the agent, ready cases, changed numbers, the oracle after every test. |
+| Dashboard | `src/dashboard/` | Local web pages: the live workspace, and the test bench to start, watch and stop runs and to read the results. |
 
 ## Mini MES
 
@@ -160,13 +161,68 @@ source cannot be read.
 
 ## Dashboard
 
-`python -m src.dashboard` serves three pages on `127.0.0.1:8000`: the test bench (start a
-single run or a benchmark), the run page (latest screenshot, steps, verdict; refreshed every
-second) and the experiment page (progress, metrics table, runs). It reads only the files under
-`reports/` and uses the same supervisor and runner as the commands. One job runs at a time.
+`python -m src.dashboard` serves the live workspace at `127.0.0.1:8000` (next section) and, at
+`/bench`, the test bench (start a single run or a benchmark), with the run page (latest
+screenshot, steps, verdict; refreshed every second), the stage of a demo run and the experiment
+page (progress, metrics table, runs). It reads only the files under `reports/` and uses the
+same supervisor and runner as the commands. One job runs at a time: a session, a run or a
+benchmark. The stage names what drove a run (live, replay, scripted answers or a script),
+taken from the run's `spec.json`.
 When the dashboard ends, it stops its job; if it is killed and cannot, the job notices that
 its dashboard is gone and stops itself.
 State-changing requests need the page's token and a matching `Host` and `Origin`.
+
+## Live session
+
+A benchmark run answers one question and ends. A **session** stays open: one mini MES, one
+browser page and one agent over many turns. A turn is one chat message or one test case.
+
+```
+workspace page  --commands-->  dashboard  --commands.jsonl-->  session worker
+     ^                             |                              |  mini MES (own database)
+     |                             |                              |  browser page, live picture
+     +--events and pictures--------+<-----events.jsonl------------+  agent loop, oracle, budget
+```
+
+- The page never talks to the worker directly. It posts a command (`message`, `case`, `apply`,
+  `stop`, `retry`, `limit`, `speed`) to the dashboard, which appends it to `commands.jsonl`.
+  The worker writes numbered events to `events.jsonl`; the page asks for the next ones and the
+  dashboard answers as soon as there are any. A reload reads the same events from the start.
+- **The agent is the one of the experiment:** the same loop, observer and actuator. Only the
+  prompt is another one, because a conversation needs a user, a memory and the action `reply`.
+  The business rules in it are copied word for word from the experiment's prompt.
+- **A test case** gets a fresh database, mini MES and browser page with the chosen numbers and
+  the chosen bug. What the rules expect is computed from the reference model (`src/main.py`),
+  for any numbers. The agent is told the numbers, never the bug or the expected result.
+- **After a test the oracle gives the verdict**, next to what the agent said. After a chat turn
+  in which the agent used the browser it only checks the data against the general rules,
+  because nobody defined an expected result for a free message.
+- **Money.** Before every request the session reserves the most it can cost, and sends it only
+  if that stays below the stop amount ($0.25, can be raised). This is a guard that rests on how
+  the provider bills. The only hard cap is the credit limit on the key, set at the provider.
+- **Nothing is left behind.** The dashboard registers the worker, its mini MES and its browser
+  and removes all of them, whether the session ends normally, crashes, hangs or is killed.
+
+| File in `src/workspace/` | What it does |
+|---|---|
+| `session.py` | The worker: commands, turns, fresh worlds, the end of a session |
+| `agent.py` | The chat prompt, the memory and the action `reply` |
+| `model.py` | One request at a time that "Stop" can interrupt, reservations and costs |
+| `stage.py` | Shows an action before it happens: the target's place, the pause, the times |
+| `setup.py` | The changeable numbers: checks them and writes them into the database |
+| `cases.py`, `expect.py` | The ten ready cases (`data/workspace/cases.yaml`) and what the rules expect |
+| `oracle.py` | The verdict of a test and the data check after a chat turn |
+| `inbox.py`, `events.py` | Commands in, events out |
+| `limits.py` | Every limit and model setting, and the switch `LIVE_ENABLED` |
+| `probe.py` | Checks of the provider before it is relied on (paid ones ask first) |
+| `timing.py` | Where the time of a session went, per step |
+| `compare.py` | Are two sets of run records the same? Used to prove that the experiment did not change |
+
+A session's folder is `reports/sessions/<id>/`: `start.json`, `commands.jsonl`, `events.jsonl`,
+`session.json`, `usage.jsonl`, and per turn `turns/t<nn>/` with `turn.json`, `trace.jsonl`, the
+requests and the screenshots the model was shown.
+
+The design with its reasons: [plans/live-agent-workspace-design.md](plans/live-agent-workspace-design.md).
 
 ## Security
 
@@ -174,5 +230,6 @@ State-changing requests need the page's token and a matching `Host` and `Origin`
   never written to records, logs or child output. `python -m src.harness.secret_scan` checks
   this.
 - Both web applications bind to `127.0.0.1`.
-- The only data sent to the model provider is the instruction, the page text, the element list
-  and screenshots of the mini MES. All of it is synthetic.
+- The data sent to the model provider is the instruction, the page text, the element list and
+  screenshots of the mini MES, all of it synthetic, and in a live session the messages that the
+  user types into the chat. A message that contains the API key is refused and not stored.

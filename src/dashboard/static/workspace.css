@@ -103,6 +103,7 @@ input, select { height: 32px; padding: 0 8px; width: 100%; }
 .bar > *, .testline > * { flex-shrink: 0; }
 #model, #case-title { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mode { padding: 2px 9px; border-radius: 6px; background: var(--button); color: var(--button-ink); font-weight: 600; }
+.mode:empty { display: none; }
 .bar a { color: var(--ink-2); }
 .bar a:hover { color: var(--ink); }
 .bar button.small { height: 28px; padding: 0 10px; }

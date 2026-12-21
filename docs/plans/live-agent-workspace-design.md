@@ -3,7 +3,8 @@
 Status: proposed on 21.12.2026. The review ended after four rounds without acceptance; the
 findings of the last round were worked in afterwards without another review. Phase 0 of the
 plan is done (21.12.2026). Phase 1, the mock-up, was approved by the user on 21.12.2026 with
-the wish for a more beautiful screen; section 4.3 describes the look that came out of it. The
+the wish for a more beautiful screen; section 4.3 describes the look that came out of it.
+Built since then, except for streaming; what is still open is in the plan's status line. The
 steps are in
 [live-agent-workspace-impl-plan.md](live-agent-workspace-impl-plan.md). The system as it is
 today is described in [../architecture.md](../architecture.md); the first design is
@@ -419,7 +420,7 @@ start.
 | `result` | `turn`, `step`, `attempt`, `outcome`, `text`, `title`, `ms` | how the page reacted to a browser action, with the title read after the action |
 | `reply` | `turn`, `text`, `verdict`, `claim`, `needs_user` | the agent's answer in words |
 | `oracle_start` | `turn` | the oracle reads the data |
-| `oracle` | `turn`, `case` (or `null`), `data` | what the oracle found (section 8.4). `case` holds the verdict, the claim, the evidence, the reason and `claim_true` (`true`, `false`, or `null` when the agent made no claim). `data` is `{"status": "ok" or "unreadable", "reason": text or null, "findings": [...]}`; `unreadable` is shown as "The data could not be read" with the reason, never as "every rule holds" |
+| `oracle` | `turn`, `case` (or `null`), `data` | what the oracle found (section 8.4). `case` holds the verdict, the claim, the evidence, the reason and `claim_true` (`true`, `false`, or `null` when the agent made no claim). `data` is `{"status": "ok" or "unreadable", "reason": text or null, "lines": [{"text", "since"}], "findings": [...]}`; the page shows `lines`, which are the findings grouped by part, each with its mark of 8.3; `unreadable` is shown as "The data could not be read" with the reason, never as "every rule holds" |
 | `turn_ended` | `turn`, `status` (`done`, `stopped`, `error`, `limit`), `error_kind`, `steps`, `submitted`, `ms` (`total`, `model`, `browser`, `shown`), `cost_usd`, `spent_usd` | the turn is over; `submitted` says whether an issue form left the browser |
 | `notice` | `level`, `text`, `command` (id, when it answers a command) | for example a refused command |
 | `budget` | `spent_usd`, `reserved_usd`, `limit_usd` | the money line; emitted whenever one of the three changes, also when a late answer of a cancelled request brings its cost, and when the stop amount is raised |

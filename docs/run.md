@@ -13,12 +13,14 @@ source .venv/bin/activate          # Windows (PowerShell): .\.venv\Scripts\Activ
 python -m src.start
 ```
 
-This starts the dashboard (http://127.0.0.1:8000) and a mini MES to look at
-(http://127.0.0.1:8080), and opens both in the browser. **Ctrl+C stops everything it started.**
+This starts the dashboard with the **live workspace** (http://127.0.0.1:8000) and a mini MES to
+look at (http://127.0.0.1:8080), and opens both in the browser, the workspace in front.
+**Ctrl+C stops everything it started.** What to do in the workspace: [demo.md](demo.md). The
+benchmark and the past runs are at http://127.0.0.1:8000/bench.
 
 | Command | What it does |
 |---|---|
-| `python -m src.start` | Dashboard and mini MES |
+| `python -m src.start` | Live workspace and mini MES |
 | `python -m src.start --demo` | The same, then the free offline demo: a replay of the recorded DEMO-01 run (no internet, no key). The stage opens by itself. |
 | `python -m src.start --live` | The same, then the demo with the real model. Needs internet and the key in `.env`; costs about $0.006. It asks before it starts anything. |
 | `python -m src.start --defects DEF-03` | The mini MES on port 8080 with a defect switched on (DEF-01, DEF-02 or DEF-03; several with commas) |
@@ -29,7 +31,7 @@ The script is `src/start.py`.
 
 ## The commands one by one
 
-**The dashboard** (start, watch and stop runs from the browser), then open http://127.0.0.1:8000:
+**The dashboard** (live workspace; at `/bench` start, watch and stop runs), then open http://127.0.0.1:8000:
 
 ```bash
 python -m src.dashboard
@@ -60,10 +62,18 @@ python -m src.agent.runner --scenario DEMO-01 --approach agent_with_verification
 python -m src.agent.runner --scenario DEMO-01 --approach agent_with_verification --defect on --demo
 ```
 
-**The tests** (offline, free, a few minutes):
+**The tests** (offline, free, about ten minutes):
 
 ```bash
 python -m pytest
+```
+
+**Prices of the model** from the provider's public list (free, no key), and where the time of a
+live session went (`<id>` is a folder in `reports/sessions/`):
+
+```bash
+python -m src.workspace.probe --info-only
+python -m src.workspace.timing reports/sessions/<id>
 ```
 
 More commands (one scored test, a benchmark of all 90 runs): [README, section 7](../README.md#7-the-four-commands).
