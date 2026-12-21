@@ -10,7 +10,8 @@ There are two ways to show the agent:
 > **State on 21.12.2026:** the price check below has passed and live sessions are switched on
 > (`LIVE_ENABLED` in `src/workspace/limits.py`). A first session with the real model answered three
 > messages correctly, one of them in Arabic: 1.4 to 6 seconds per message, $0.0015 together. Not
-> tried yet with the real model in the workspace: "Run test" and the ten ready cases.
+> tried yet with the real model in the workspace: "Run test" and the ten ready cases. On an
+> OpenCode Go plan one request was checked and covered by the plan; a session was not tried yet.
 
 ## Before the presentation
 
