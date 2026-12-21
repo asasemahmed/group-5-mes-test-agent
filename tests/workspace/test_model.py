@@ -10,6 +10,7 @@ import pytest
 from src.workspace import limits
 from src.workspace.model import (BillingProblem, Budget, CostLimit, LiveTransport, ModelFailure, ScriptedTransport, SessionModel,
                                  micro, reserve)
+from src.workspace.provider import OFF_PLAN, OPENCODE, OPENROUTER, Provider
 
 KEY = "sk-marker-0123456789"
 PRICES = (0.15, 0.50)
@@ -28,7 +29,7 @@ class Stopped(Exception):
 class Desk:
     """A SessionModel with its worker replaced by simple functions."""
 
-    def __init__(self, tmp_path, handler=None, limit=0.25, prices=PRICES, transport=None):
+    def __init__(self, tmp_path, handler=None, limit=0.25, prices=PRICES, transport=None, plan=False):
         self.events, self.requests, self.waited = [], [], 0.0
         self.stop = False
 
@@ -41,9 +42,10 @@ class Desk:
 
         self.ledger = tmp_path / "usage.jsonl"
         self.budget = Budget(limit, on_change=lambda **amounts: self.emit("budget", **amounts))
-        self.transport = transport or LiveTransport(KEY, httpx.MockTransport(handle))
-        self.model = SessionModel(self.transport, self.budget, model="test/model", prices=prices, ledger=self.ledger, emit=self.emit,
-                                  wait=self.wait, checkpoint=self.checkpoint, key=KEY)
+        provider = Provider(OPENCODE if plan else OPENROUTER, "test/model", prices, KEY, "https://provider.example/chat", plan=plan)
+        self.transport = transport or LiveTransport(provider, httpx.MockTransport(handle))
+        self.model = SessionModel(self.transport, self.budget, provider, ledger=self.ledger, emit=self.emit, wait=self.wait,
+                                  checkpoint=self.checkpoint, keys=(KEY,))
 
     def emit(self, type_, /, **data):
         self.events.append({"type": type_, **data})
@@ -158,6 +160,20 @@ def test_a_cost_above_its_reservation_ends_the_paid_requests(desk):
     with pytest.raises(BillingProblem, match="more than its worst case"):
         d.ask()
     assert len(d.requests) == 1
+
+
+def test_a_request_that_the_plan_did_not_cover_ends_the_requests(desk):
+    def counted(cost, worth):
+        usage = {"prompt_tokens": 100, "completion_tokens": 10, "cost": cost, "opencode": {"list_cost": worth}}
+        return httpx.Response(200, json={"choices": [{"message": {"content": GOOD}}], "usage": usage})
+
+    d = desk(lambda n: counted(0 if n < 3 else 0.0005, 0.0005), plan=True)
+    d.ask(), d.ask()
+    assert d.budget.spent == micro(0.001) and d.lines()[-1]["cost_usd"] == 0.0005     # the plan's limits count, not the bill
+    assert d.ask()[0]["text"] == "ok"                                                 # paid by the balance: its answer is still used
+    with pytest.raises(BillingProblem, match=OFF_PLAN):
+        d.ask()
+    assert len(d.requests) == 3
 
 
 def test_two_open_reservations_and_their_late_costs_stay_within_the_limit():

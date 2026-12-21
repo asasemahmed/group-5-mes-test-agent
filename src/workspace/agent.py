@@ -88,9 +88,9 @@ def _contains(value, key: str) -> bool:
     return key in str(value)
 
 
-def parse_chat_step(answer: dict, key: str | None = None) -> tuple[Step, dict | None]:
+def parse_chat_step(answer: dict, keys: tuple[str, ...] = ()) -> tuple[Step, dict | None]:
     """(step for the loop, reply record or None). Raises PlanError for an answer that cannot be used."""
-    if key and _contains(answer, key):
+    if any(_contains(answer, key) for key in keys):
         raise PlanError(USED_KEY)          # so the key can never be typed into the application
     if str(answer.get("action", "")).strip().lower() not in ("reply", "done"):
         return parse_step(answer), None
@@ -112,10 +112,10 @@ def parse_chat_step(answer: dict, key: str | None = None) -> tuple[Step, dict | 
 class ChatPlanner:
     """Decides the next action, like the experiment's planner, and remembers the conversation."""
 
-    def __init__(self, model, known: dict, key: str | None = None, on_request=lambda text: None):
+    def __init__(self, model, known: dict, keys: tuple[str, ...] = (), on_request=lambda text: None):
         self.model = model
         self.known = known                 # the public setup of the current world
-        self.key = key
+        self.keys = keys
         self.on_request = on_request       # stores the text of every request
         self.conversation: list[tuple[str, str]] = []
         self.last_request_text = ""
@@ -130,5 +130,5 @@ class ChatPlanner:
         self.on_request(self.last_request_text)
         self.model.title = observation.title
         answer, _ = self.model.chat_json(CHAT_PROMPT, self.last_request_text, observation.image_jpeg)
-        step, self.last_reply = parse_chat_step(answer, self.key)
+        step, self.last_reply = parse_chat_step(answer, self.keys)
         return step

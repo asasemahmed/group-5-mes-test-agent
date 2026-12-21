@@ -11,7 +11,9 @@ Built on 21.12.2026: phase 2 and 3, the speed control and the timing report of 4
 the documents and the comparison of phase 6 (6.1, 6.2: 21 runs, no difference). L1 has passed on
 21.12.2026 (results in step 2.9) and `LIVE_ENABLED` is `True`. Open: the credit limit on the key,
 which only the user can set; the paid steps L2 to L4 with the user's go-ahead; and 4.2, streaming,
-which depends on L2 (`STREAM` is `False`).
+which depends on L2 (`STREAM` is `False`). Added on 21.12.2026: OpenCode Go as a second provider
+of the workspace (design 10.2), tested offline; its first real request
+(`python -m src.workspace.probe --ceiling` with the user's key) is still open.
 
 ## How to read this plan
 

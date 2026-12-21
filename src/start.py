@@ -70,7 +70,7 @@ def confirm_live() -> bool:
         print(f"the settings in .env are not valid: {error}", file=sys.stderr)
         return False
     if not settings.openrouter_api_key:
-        print("the live demo needs OPENROUTER_API_KEY in .env (see .env.example); "
+        print("the live demo needs OPENROUTER_API_KEY in .env (see .env.example; an OpenCode key is for the live workspace only); "
               "the offline demo needs none: python -m src.start --demo", file=sys.stderr)
         return False
     try:

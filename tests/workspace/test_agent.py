@@ -56,7 +56,7 @@ def test_answers_that_cannot_be_used(answer):
     {"action": "back", "extra": {"deep": [KEY]}}])
 def test_an_answer_with_the_key_is_never_carried_out(answer):
     with pytest.raises(PlanError) as error:
-        parse_chat_step(answer, KEY)
+        parse_chat_step(answer, ("another key", KEY))
     assert KEY not in str(error.value)
 
 

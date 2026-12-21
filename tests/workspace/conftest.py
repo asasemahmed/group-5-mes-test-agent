@@ -88,7 +88,14 @@ class Worker:
         return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
 
     def session(self) -> dict:
-        return json.loads((self.folder / "session.json").read_text(encoding="utf-8"))
+        """session.json. Windows refuses to open it in the moment in which the worker replaces it."""
+        def read():
+            try:
+                return json.loads((self.folder / "session.json").read_text(encoding="utf-8"))
+            except PermissionError:
+                return None
+
+        return self.until(read, "session.json could not be read", timeout=5.0)
 
     def turn(self, number: int) -> dict:
         self.wait_for("turn_ended", turn=number)

@@ -200,6 +200,9 @@ workspace page  --commands-->  dashboard  --commands.jsonl-->  session worker
 - **Money.** Before every request the session reserves the most it can cost, and sends it only
   if that stays below the stop amount ($0.25, can be raised). This is a guard that rests on how
   the provider bills. The only hard cap is the credit limit on the key, set at the provider.
+- **On an OpenCode Go plan** nothing is paid per request. The session counts what each request
+  is worth towards the plan's limits, so the stop amount works the same way. If OpenCode ever
+  charges the balance instead of the plan, the session sends nothing more.
 - **Nothing is left behind.** The dashboard registers the worker, its mini MES and its browser
   and removes all of them, whether the session ends normally, crashes, hangs or is killed.
 
@@ -207,6 +210,7 @@ workspace page  --commands-->  dashboard  --commands.jsonl-->  session worker
 |---|---|
 | `session.py` | The worker: commands, turns, fresh worlds, the end of a session |
 | `agent.py` | The chat prompt, the memory and the action `reply` |
+| `provider.py` | Who runs the model: OpenRouter or an OpenCode Go plan; address, key, request fields, how the cost is read |
 | `model.py` | One request at a time that "Stop" can interrupt, reservations and costs |
 | `stage.py` | Shows an action before it happens: the target's place, the pause, the times |
 | `setup.py` | The changeable numbers: checks them and writes them into the database |
@@ -215,6 +219,7 @@ workspace page  --commands-->  dashboard  --commands.jsonl-->  session worker
 | `inbox.py`, `events.py` | Commands in, events out |
 | `limits.py` | Every limit and model setting, and the switch `LIVE_ENABLED` |
 | `probe.py` | Checks of the provider before it is relied on (paid ones ask first) |
+| `key_scan.py` | Searches folders for every API key in use |
 | `timing.py` | Where the time of a session went, per step |
 | `compare.py` | Are two sets of run records the same? Used to prove that the experiment did not change |
 
@@ -226,10 +231,11 @@ The design with its reasons: [plans/live-agent-workspace-design.md](plans/live-a
 
 ## Security
 
-- The API key is read from `.env` (ignored by git), sent only to `https://openrouter.ai`, and
-  never written to records, logs or child output. `python -m src.harness.secret_scan` checks
-  this.
+- The API keys are read from `.env` (ignored by git). The OpenRouter key is sent only to
+  `https://openrouter.ai`, the optional OpenCode key only to `https://opencode.ai`. Neither is
+  ever written to records, logs or child output. `python -m src.workspace.key_scan reports docs`
+  checks this.
 - Both web applications bind to `127.0.0.1`.
 - The data sent to the model provider is the instruction, the page text, the element list and
   screenshots of the mini MES, all of it synthetic, and in a live session the messages that the
-  user types into the chat. A message that contains the API key is refused and not stored.
+  user types into the chat. A message that contains an API key is refused and not stored.

@@ -8,7 +8,7 @@ import pytest
 from src.config import Settings
 from src.workspace import probe
 
-MODEL, KEY = "z-ai/glm-5.3-flash", "sk-or-test-marker"
+MODEL, KEY, GO_KEY = "z-ai/glm-5.3-flash", "sk-or-test-marker", "oc_sk_test_marker"
 ENTRY = {"id": MODEL, "pricing": {"prompt": "0.00000015", "completion": "0.0000005"}, "supported_parameters": ["max_tokens", "reasoning"]}
 ANSWER = '{"thought": "t", "action": "reply", "text": "two parts"}'
 
@@ -90,6 +90,71 @@ def test_a_network_error_is_not_a_refusal(run):
 
     code, result = run(Dead(), "--ceiling")
     assert code == 1 and not result["low_price"]["refused"]
+
+
+class Plan(httpx.MockTransport):
+    """OpenCode Go: nothing is charged as long as the plan covers a request."""
+
+    def __init__(self, charged=0, worth=0.0005, text=ANSWER, status=200):
+        self.requests, self.charged, self.worth, self.text, self.status = [], charged, worth, text, status
+        super().__init__(self.handle)
+
+    def handle(self, request):
+        assert request.url.host == "opencode.ai"
+        if request.url.path.endswith("/models"):
+            assert "Authorization" not in request.headers                       # the public list needs no key
+            return httpx.Response(200, json={"data": [{"id": "glm-5.3-flash", "cost": {"text": {"input": {"price": 0.15}, "output": {"price": 0.5}}},
+                                                       "modalities": {"input": ["text", "image/jpeg"]}, "capabilities": {"temperature": True}}]})
+        assert request.headers["Authorization"] == f"Bearer {GO_KEY}"
+        if request.url.path.endswith("/usage"):
+            return httpx.Response(200, json={"usage": {"rolling": {"percent": 1}, "weekly": {"percent": 2}, "monthly": {"percent": 3}}})
+        self.requests.append(json.loads(request.content))
+        if self.status != 200:
+            return httpx.Response(self.status, json={"error": {"message": "OpenCode Go subscription required."}})
+        usage = {"prompt_tokens": 900, "completion_tokens": 40, "cost": self.charged, "opencode": {"list_cost": self.worth}}
+        if not self.requests[-1].get("stream"):
+            return httpx.Response(200, json={"choices": [{"message": {"content": self.text}}], "usage": usage})
+        assert self.requests[-1]["stream_options"] == {"include_usage": True}
+        pieces = [{"choices": [{"delta": {"content": self.text}}]}, {"choices": [], "usage": usage}]
+        return httpx.Response(200, text="".join(f"data: {json.dumps(p)}\n\n" for p in pieces) + "data: [DONE]\n\n")
+
+
+@pytest.fixture
+def run_plan(run, monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENCODE_API_KEY", GO_KEY)
+
+    def go(provider, *args, **options):
+        code, saved = run(provider, *args, **options)
+        assert GO_KEY not in json.dumps(saved)
+        return code, saved
+
+    return go
+
+
+def test_a_plan_that_covers_the_request(run_plan, capsys):
+    provider = Plan()
+    assert run_plan(provider, "--info-only") == (0, None) and provider.requests == []
+    assert "provider: opencode" in capsys.readouterr().out
+    assert run_plan(provider, "--ceiling", answer="n") == (1, None) and provider.requests == []
+    code, result = run_plan(provider, "--ceiling")
+    assert code == 0 and result["passed"] and result["request"]["charged"] is False and result["request"]["cost_usd"] == 0.0005
+    assert result["plan_used_percent"] == {"rolling": 1, "weekly": 2, "monthly": 3} and len(provider.requests) == 1
+
+
+@pytest.mark.parametrize("provider, why", [
+    (Plan(charged=0.0005), "balance was charged"), (Plan(worth=0.5), "above the reserved amount"), (Plan(worth=None), "reported no cost"),
+    (Plan(text="hello"), "not a JSON object"), (Plan(status=403), "refused")])
+def test_a_plan_that_does_not_fit(run_plan, provider, why, capsys):
+    code, result = run_plan(provider, "--ceiling")
+    assert code == 1 and not result["passed"] and why in result["why"] and len(provider.requests) == 1
+    assert "WORKSPACE_PROVIDER=openrouter" in capsys.readouterr().out
+
+
+def test_the_features_of_the_plan(run_plan):
+    provider = Plan()
+    code, rows = run_plan(provider)
+    assert code == 0 and all(r["accepted"] and r["json"] and r["within_reservation"] for r in rows) and rows[1]["first_s"] is not None
+    assert provider.requests[2]["reasoning_effort"] == "low"
 
 
 def test_the_table_of_features(run):

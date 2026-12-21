@@ -89,7 +89,7 @@
         W.apply({ type: "turn_started", source: "chat", text, at: now });
         W.apply({ type: "turn_ended", status: "done", steps: 0, submitted: false, spent_usd: W.state.spent });
       }
-      sample("Mock-up: no model is connected. The agent will act and answer here in the real workspace.");
+      sample('This page is the mock-up: a sample story without a model. To talk to the agent, press "Open the live workspace" below.');
     },
   });
 

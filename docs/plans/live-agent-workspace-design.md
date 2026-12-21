@@ -974,7 +974,15 @@ the user sets at the provider.
 - **The hard cap.** The credit limit on the key, set by the user at the provider. The
   documentation tells the presenters to set it, and the first paid step and the rehearsal
   look at it.
-- **Display.** "Spent" is the sum of the reported costs; reservations are shown separately.
+- **OpenCode Go** (added on 21.12.2026 at the user's request). The workspace can run on a
+  subscription instead (`src/workspace/provider.py`; the choice is made in `.env`). A request is
+  then not paid one by one but counts towards the plan's limits. The session counts
+  `usage.opencode.list_cost`, so reservations and the stop amount work as above; there is no
+  `max_price`, because the plan's prices are fixed. `usage.cost` is what was charged to the
+  balance: if it is not 0, the plan did not cover the request, and the session sends nothing
+  more. The hard cap is the plan's own limit, with "Use balance" off. An answer that does not
+  say what it counted keeps its reservation.
+- **Display.** "Spent" ("Plan usage" on a plan) is the sum of the reported costs; reservations are shown separately.
   Every change of spent, reserved or the stop amount is a `budget` event, so an idle page and
   a second tab show the same numbers.
 - No paid request happens before "Run test", "Send", "Try again" or "Run test again".

@@ -19,8 +19,11 @@ There are two ways to show the agent:
    cap on what can be spent. The "stops at" amount in the workspace is a guard of our program: it
    reserves the most each request can cost and sends nothing beyond the amount, but it rests on
    how the provider bills.
+   On an OpenCode Go subscription ([run.md](run.md), "The model provider of the workspace") leave
+   "Use balance" off instead: then the plan's limits are the cap.
 3. Once per key and model: `python -m src.workspace.probe --ceiling` (paid, below $0.001; it asks
-   first). It checks that the provider refuses a request above the allowed price.
+   first). It checks that the provider refuses a request above the allowed price, or that the
+   plan covers a request, and shows how much of the plan is used.
 4. Use a window of at least 1280 x 720, better 1440 x 900 or more, in full screen.
 5. Go through the whole talk once, and start the offline replay once.
 

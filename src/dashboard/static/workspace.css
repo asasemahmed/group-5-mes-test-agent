@@ -327,6 +327,7 @@ input, select { height: 32px; padding: 0 8px; width: 100%; }
 }
 .player button, .player select { height: 28px; background: #2E3640; border-color: #46505B; color: #FFFFFF; width: auto; }
 .player button#next { background: var(--agent); border-color: var(--agent); color: #1B2128; font-weight: 600; }
+.player a { padding: 0 6px; color: #FFFFFF; font-weight: 600; }
 .player label { display: flex; align-items: center; gap: 6px; }
 .player #place { min-width: 6.2em; text-align: center; font-variant-numeric: tabular-nums; }
 

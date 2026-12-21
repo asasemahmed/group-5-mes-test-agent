@@ -98,6 +98,16 @@ def look(page, url, state, size=(1440, 900)):
     return page
 
 
+def test_the_mock_up_leads_to_the_real_workspace(page, dashboard_url):
+    look(page, dashboard_url, "your_turn")
+    page.fill("#text", "Which parts are low?")
+    page.click("#send")
+    assert "sample story without a model" in page.inner_text("#messages")
+    page.get_by_role("link", name="Open the live workspace").click()
+    page.wait_for_url(f"{dashboard_url}/")
+    assert page.locator("#player").count() == 0
+
+
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
 def test_every_moment_of_the_story_fits(page, dashboard_url, size):
     look(page, dashboard_url, "story", size)

@@ -25,7 +25,7 @@
   // ---- state ------------------------------------------------------------------------------
 
   function fresh() {
-    return { phase: "ready", mode: "", model: "", limit: 0.25, spent: 0, reserved: 0, pace: "normal",
+    return { phase: "ready", mode: "", model: "", plan: false, limit: 0.25, spent: 0, reserved: 0, pace: "normal",
       title: "", about: "", setup: null, expected: null, caseId: null,   // the selected test
       stale: false, broken: false,                            // the picture is not the current one; there is no usable page
       page: "Mini MES", picture: "", box: null, tag: "Agent", cursor: null,
@@ -99,7 +99,7 @@
       say(s, { kind: "note", bad: true, text: `The browser or the mini MES is gone (${e.reason}).` });
     },
     session_started(s, e) {
-      Object.assign(s, { mode: e.mode, model: e.model, limit: e.limit_usd, pace: e.pace, spent: 0, reserved: 0 });
+      Object.assign(s, { mode: e.mode, model: e.model, plan: Boolean(e.plan), limit: e.limit_usd, pace: e.pace, spent: 0, reserved: 0 });
       show(s, "your_turn", YOU, "Your turn", "Type a message or run a test.");
       if (e.mode === "sample") say(s, { kind: "note", text: "Sample story with recorded and scripted answers. No model was called." });
     },
@@ -246,7 +246,8 @@
   function renderTop(s) {
     set("mode", { live: "Live", scripted: "Scripted model, not live" }[s.mode] ?? $("mode").dataset.label);
     set("model", s.model); $("model").title = s.model;
-    $("money").replaceChildren("Spent ", h("b", {}, usd(s.spent)), s.reserved ? `, ${usd(s.reserved)} reserved` : "", `, stops at ${money(s.limit)}`);
+    $("money").replaceChildren(s.plan ? "Plan usage " : "Spent ", h("b", {}, usd(s.spent)), s.reserved ? `, ${usd(s.reserved)} reserved` : "", `, stops at ${money(s.limit)}`);
+    $("money").title = s.plan ? "What this session counts towards the limits of your OpenCode Go plan. Nothing is charged on top." : "";
     document.querySelector(`#speed input[value="${s.pace}"]`).checked = true;
     $("app").style.setProperty("--glide", { slow: "700ms", normal: "350ms", fast: "175ms" }[s.pace]);
     $("end").disabled = Boolean(s.cover);
@@ -284,7 +285,9 @@
     switch (s.cover) {
       case "ready": return [h("h2", {}, s.title), sumUp(s), h("p", {}, s.about),
         h("div", { class: "buttons" }, button("run", "Run test", true), button("start", "Start live session")),
-        h("p", { class: "quiet" }, "Run test starts a live session and one test, about $0.01. Start live session is free until you send a message.")];
+        h("p", { class: "quiet" }, s.plan
+          ? "Run test starts a live session and one test. It uses about $0.01 of your OpenCode Go plan. Start live session uses nothing until you send a message."
+          : "Run test starts a live session and one test, about $0.01. Start live session is free until you send a message.")];
       case "starting": return [h("h2", {}, "Starting the browser and the mini MES")];
       case "lost": return [h("h2", {}, "The session ended unexpectedly"), h("p", {}, s.headline),
         h("div", { class: "buttons" }, button("run", "Run test", true), button("start", "Start live session"))];

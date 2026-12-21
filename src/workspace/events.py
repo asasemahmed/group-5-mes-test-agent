@@ -13,28 +13,31 @@ EVENTS_FILE = "events.jsonl"
 HIDDEN = "[key removed]"
 
 
-def scrub(value, key: str | None):
-    """`value` with the API key removed from every string in it."""
-    if not key:
+def scrub(value, keys: str | tuple[str, ...] | None):
+    """`value` with every API key removed from every string in it. `keys`: one key or several."""
+    keys = tuple(filter(None, (keys,) if isinstance(keys, str) else keys or ()))
+    if not keys:
         return value
     if isinstance(value, str):
-        return value.replace(key, HIDDEN)
+        for key in keys:
+            value = value.replace(key, HIDDEN)
+        return value
     if isinstance(value, dict):
-        return {scrub(k, key): scrub(v, key) for k, v in value.items()}
+        return {scrub(k, keys): scrub(v, keys) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [scrub(v, key) for v in value]
+        return [scrub(v, keys) for v in value]
     return value
 
 
 class EventWriter:
-    def __init__(self, folder: Path | str, key: str | None = None, clock=time.time):
+    def __init__(self, folder: Path | str, keys: str | tuple[str, ...] | None = None, clock=time.time):
         self.path = Path(folder) / EVENTS_FILE
-        self.key = key
+        self.keys = keys
         self.n = 0
         self._clock = clock
 
     def emit(self, type_: str, /, **data) -> dict:
-        event = {"n": self.n + 1, "at": round(self._clock(), 3), "type": type_, **scrub(data, self.key)}
+        event = {"n": self.n + 1, "at": round(self._clock(), 3), "type": type_, **scrub(data, self.keys)}
         line = json.dumps(event, ensure_ascii=False) + "\n"
         with open(self.path, "ab") as f:
             f.write(line.encode("utf-8"))

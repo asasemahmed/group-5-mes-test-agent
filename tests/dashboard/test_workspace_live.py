@@ -291,6 +291,30 @@ def test_live_sessions_that_are_switched_off_say_so(site, open_page, monkeypatch
     page.wait_for_url("**/live/adhoc/DEMO-01-*")
 
 
+def test_a_session_on_a_plan_does_not_speak_of_spending(site, open_page, monkeypatch):
+    monkeypatch.setattr(limits, "LIVE_ENABLED", True)
+    monkeypatch.setenv("OPENCODE_API_KEY", "oc_sk_marker_0123456789")
+    page = open_page(site(live=True).url, size=(1280, 720))                        # nothing is started here
+    page.wait_for_function("document.querySelector('#model').textContent.includes('OpenCode Go')")
+    assert "of your OpenCode Go plan" in page.inner_text("#cover") and page.inner_text("#money").startswith("Plan usage $0.0000")
+    assert page.locator("#run").is_enabled()
+    assert page.evaluate("document.documentElement.scrollWidth") <= 1280
+
+    monkeypatch.setenv("WORKSPACE_PROVIDER", "opencode")
+    monkeypatch.setenv("OPENCODE_API_KEY", "")
+    page.reload()
+    page.wait_for_function("Workspace.state.phase !== 'ready'")
+    assert "No OpenCode key" in page.inner_text("#cover") and "OPENCODE_API_KEY" in page.inner_text("#cover")
+
+
+def test_what_a_session_counts_on_a_plan(site, open_page):
+    s = site([reply("Hello.")], hooks={"plan": True})
+    page = open_page(s.url)
+    start(page)
+    say(page, "hello")
+    page.wait_for_function("document.querySelector('#money').textContent.startsWith('Plan usage $0.0006')")
+
+
 def test_the_band_says_who_is_waited_for(site, open_page):
     s = site([click("Inventory"), reply("Three parts are low.")], hooks={"slow_action_s": 2, "slow_oracle_s": 2})
     page = open_page(s.url)

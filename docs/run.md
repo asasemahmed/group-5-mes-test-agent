@@ -79,6 +79,33 @@ python -m src.workspace.timing reports/sessions/<id>
 More commands (one scored test, a benchmark of all 90 runs): [README, section 7](../README.md#7-the-four-commands).
 How to show the demo in a presentation: [demo.md](demo.md).
 
+## The model provider of the workspace
+
+The live workspace can run the model on OpenRouter (paid per request) or on an OpenCode Go
+subscription. The dashboard looks at `.env` anew for every session, so it need not be restarted.
+
+| In `.env` | The workspace uses |
+|---|---|
+| `OPENROUTER_API_KEY` only | OpenRouter |
+| `OPENCODE_API_KEY` as well | OpenCode Go, with the same model (`glm-5.3-flash`) |
+| both keys and `WORKSPACE_PROVIDER=openrouter` | OpenRouter |
+
+1. Create the key in the [OpenCode Console](https://opencode.ai/docs/console/api/) (account menu,
+   API keys) and put it into `.env` as `OPENCODE_API_KEY=...`.
+2. On the Go subscription page of the Console, leave "Use balance" off. Then requests stop at the
+   plan's limits and are not paid from the balance.
+3. Check it with one request: `python -m src.workspace.probe --ceiling`. It must end with
+   "PASSED: the plan covers the request".
+
+On a plan the top bar says "Plan usage" instead of "Spent": what the session counts towards the
+limits. OpenCode describes Go as made for OpenCode and other coding agents with similar requests;
+whether this testing agent is welcome there is a question for OpenCode and the owner of the
+account. For another model of the plan set `OPENCODE_MODEL`, `OPENCODE_PRICE_INPUT_PER_MTOK` and
+`OPENCODE_PRICE_OUTPUT_PER_MTOK`; it must accept pictures and answer in JSON.
+
+`python -m src.start --live`, single runs and the benchmark always use OpenRouter, like the
+published results.
+
 ## If a port is already in use
 
 "address already in use" means something already runs on that port, usually a dashboard or mini

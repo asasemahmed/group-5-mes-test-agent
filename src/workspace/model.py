@@ -6,9 +6,11 @@ picture moving, take commands and end a turn while an answer is still on its way
 
 Money (design 10.2). Before every request its worst case is reserved, and the request is sent
 only if reported costs plus all open reservations stay within the session's stop amount. A
-reservation is replaced by the real cost only when the provider reports it, however late. The
-request also tells the provider the highest price it may charge (`provider.max_price`). This is
-a guard that rests on how the provider bills; the hard cap is the credit limit on the key.
+reservation is replaced by the real cost only when the provider reports it, however late.
+OpenRouter is also told the highest price it may charge (`provider.max_price`); on an OpenCode Go
+plan the cost is what the request counts, and a request that the plan did not cover ends the
+session's requests (src/workspace/provider.py). This is a guard that rests on how the provider
+bills; the hard cap is the credit limit on the key, or the plan's own limits.
 """
 
 import json
@@ -21,11 +23,12 @@ from pathlib import Path
 import httpx
 
 from src.harness.records import append_jsonl, ledger_dispatch, ledger_response
-from src.llm.client import CHAT_URL, REASK_TEXT, ChatReply, LLMError, build_messages, parse_json_reply
+from src.llm.client import REASK_TEXT, ChatReply, LLMError, build_messages, parse_json_reply
 from src.llm.scripted import element_refs
 from src.workspace import limits
 from src.workspace.agent import message_in
 from src.workspace.events import scrub
+from src.workspace.provider import OFF_PLAN, Provider
 
 SENT_FILE = "scripted_sent.jsonl"   # what reached the scripted model, for the tests
 
@@ -103,14 +106,12 @@ class Budget:
 # ---- what carries one request --------------------------------------------------------------------
 
 
-def request_body(model: str, system: str, user_text: str, image_jpeg: bytes | None, prices: tuple[float, float],
-                 temperature: float) -> dict:
-    body = {"model": model, "messages": build_messages(system, user_text, image_jpeg), "temperature": temperature,
-            "max_tokens": limits.MAX_OUTPUT_TOKENS, "response_format": {"type": "json_object"}, "usage": {"include": True},
-            "provider": {"max_price": {"prompt": prices[0], "completion": prices[1]}}}
-    if limits.REASONING:
-        body["reasoning"] = dict(limits.REASONING)
-    return body
+def request_body(provider: Provider, system: str, user_text: str, image_jpeg: bytes | None, temperature: float,
+                 prices: tuple[float, float] | None = None) -> dict:
+    """`prices`: allow less than the provider's own prices (the ceiling check does)."""
+    return {"model": provider.model, "messages": build_messages(system, user_text, image_jpeg), "temperature": temperature,
+            "max_tokens": limits.MAX_OUTPUT_TOKENS, "response_format": {"type": "json_object"},
+            **provider.fields(prices, limits.REASONING)}
 
 
 def _problem(data) -> tuple[str, int | None] | None:
@@ -132,10 +133,10 @@ def _error(kind: str, reason: str, code: int | None = None) -> dict:
     return {"error": kind, "reason": f"HTTP {code}: {reason}" if code else reason, "again": not refused}
 
 
-def ask_once(client: httpx.Client, body: dict, key: str) -> dict:
+def ask_once(client: httpx.Client, body: dict, provider: Provider) -> dict:
     """Send one request and return its answer, or {"error", "reason", "again"}. Never raises."""
     try:
-        response = client.post(CHAT_URL, json=body, headers={"Authorization": f"Bearer {key}"})
+        response = client.post(provider.url, json=body, headers=provider.headers())
     except httpx.TransportError as error:
         return _error("network", type(error).__name__)
     except Exception as error:  # noqa: BLE001 - e.g. the connection was closed by "Stop"
@@ -149,10 +150,8 @@ def ask_once(client: httpx.Client, body: dict, key: str) -> dict:
     if (problem := _problem(data)) is not None:
         return _error("provider", *problem)
     usage = data.get("usage") or {}
-    cost = usage.get("cost")
     return {"text": (data["choices"][0].get("message") or {}).get("content") or "",
-            "tokens_in": usage.get("prompt_tokens"), "tokens_out": usage.get("completion_tokens"),
-            "cost_usd": float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) else None}
+            "tokens_in": usage.get("prompt_tokens"), "tokens_out": usage.get("completion_tokens"), **provider.money(usage)}
 
 
 class _Threads:
@@ -177,11 +176,11 @@ class _Threads:
 
 
 class LiveTransport(_Threads):
-    """The real provider. The key is only ever sent to the constant address of src/llm/client.py."""
+    """The real provider. Its key is only ever sent to its constant address."""
 
-    def __init__(self, key: str, transport: httpx.BaseTransport | None = None):
+    def __init__(self, provider: Provider, transport: httpx.BaseTransport | None = None):
         super().__init__()
-        self._key = key
+        self._provider = provider
         self._transport = transport
         self._clients: dict[str, httpx.Client] = {}
 
@@ -191,7 +190,7 @@ class LiveTransport(_Threads):
 
         def work() -> dict:
             try:
-                return ask_once(client, body, self._key)
+                return ask_once(client, body, self._provider)
             finally:
                 client.close()
 
@@ -222,19 +221,19 @@ class ScriptedTransport(_Threads):
         cost_usd      this answer's cost; null means that the provider reports none
     """
 
-    def __init__(self, script: Path | str, folder: Path | str, key: str | None = None):
+    def __init__(self, script: Path | str, folder: Path | str, keys: str | tuple[str, ...] | None = None):
         super().__init__()
         data = json.loads(Path(script).read_text(encoding="utf-8"))
         self.replies = list(data["replies"])
         self.cost = data.get("cost_usd", 0.0)
         self.sent = Path(folder) / SENT_FILE
-        self.key = key
+        self.keys = keys
         self._closing = threading.Event()
 
     def send(self, call: str, body: dict) -> None:
         content = body["messages"][-1]["content"]
         text = content if isinstance(content, str) else content[0]["text"]
-        append_jsonl(self.sent, scrub({"call": call, "at": time.time(), "message": message_in(text), "text": text}, self.key))
+        append_jsonl(self.sent, scrub({"call": call, "at": time.time(), "message": message_in(text), "text": text}, self.keys))
         reply = dict(self.replies.pop(0)) if self.replies else {"fail": 400, "reason": "the script has no more replies"}
         self._start(call, lambda: self._answer(reply, text))
 
@@ -268,10 +267,10 @@ class SessionModel:
     """chat_json() for the planner. `wait(ms)` and `checkpoint()` belong to the worker: they keep
     the picture moving, take commands, and raise when the turn must end."""
 
-    def __init__(self, transport, budget: Budget, *, model: str, prices: tuple[float, float], ledger: Path | str, emit,
-                 wait, checkpoint, temperature: float = 0.0, key: str | None = None, clock=time.monotonic):
-        self.transport, self.budget, self.model, self.prices = transport, budget, model, prices
-        self.ledger, self.temperature, self.key = Path(ledger), temperature, key
+    def __init__(self, transport, budget: Budget, provider: Provider, *, ledger: Path | str, emit, wait, checkpoint,
+                 temperature: float = 0.0, keys: str | tuple[str, ...] | None = None, clock=time.monotonic):
+        self.transport, self.budget, self.provider = transport, budget, provider
+        self.ledger, self.temperature, self.keys = Path(ledger), temperature, keys
         self._emit, self._wait, self._checkpoint, self._clock = emit, wait, checkpoint, clock
         self.turn = self.step = 0        # set by the worker and the stage, for the events
         self.title = ""
@@ -306,21 +305,23 @@ class SessionModel:
         if item["cost_usd"] is not None and call in self.budget.open:
             self.spent_in_turn += micro(item["cost_usd"])
         self.budget.settle(call, item["cost_usd"])
+        if item.get("off_plan"):
+            self.budget.problem = OFF_PLAN
 
     # ---- one HTTP request -----------------------------------------------------------------
 
     def _request(self, system: str, user_text: str, image_jpeg: bytes | None, kind: str) -> dict:
         self._checkpoint()
-        if min(self.prices) <= 0:
+        if min(self.provider.prices) <= 0:
             raise CostLimit("the prices are not set, so no request can be bounded")
-        amount = reserve(system + user_text, image_jpeg is not None, self.prices, limits.MAX_OUTPUT_TOKENS)
+        amount = reserve(system + user_text, image_jpeg is not None, self.provider.prices, limits.MAX_OUTPUT_TOKENS)
         self._calls += 1
         call = f"c{self._calls}"
         self.budget.admit(call, amount)
         ledger_dispatch(self.ledger, call, amount / 1e6)
         started = self._clock()
         self._current, self._arrived = call, None
-        self.transport.send(call, request_body(self.model, system, user_text, image_jpeg, self.prices, self.temperature))
+        self.transport.send(call, request_body(self.provider, system, user_text, image_jpeg, self.temperature))
         self._emit("call_start", call=call, turn=self.turn, step=self.step, kind=kind, title=self.title,
                    reserved_usd=amount / 1e6)
         self.on_sent()
@@ -359,7 +360,7 @@ class SessionModel:
 
     def _fail(self, kind: str, message: str):
         self.failure = kind
-        raise ModelFailure(kind, scrub(message, self.key))
+        raise ModelFailure(kind, scrub(message, self.keys))
 
     def chat_json(self, system: str, user_text: str, image_jpeg: bytes | None = None) -> tuple[dict, ChatReply]:
         """The model's answer as an object. Network problems are tried again once, an answer that

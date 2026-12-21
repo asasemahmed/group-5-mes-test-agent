@@ -18,6 +18,8 @@ from src.harness.secret_scan import scan
 from src.workspace.session import PRESS_APPLY
 from tests.workspace.conftest import ISSUE, MARKER, click, kill_page, reply, setup_of
 
+GO_KEY = "oc_sk_marker_0123456789"
+
 FORM = [click("Issue spare part"),
         {"action": "select", "element_name": "Work order", "value": "WO-2026-0903 Repair Line 3 Belt Replacement"},
         {"action": "select", "element_name": "Spare part", "value": "BELT-010 Conveyor Timing Belt Neoprene"},
@@ -363,9 +365,11 @@ def test_a_worker_nobody_registers_starts_nothing(tmp_path, monkeypatch, worker)
 # ---- secrets ------------------------------------------------------------------------------------------------------------
 
 
-def test_the_key_is_in_no_file_of_the_session(worker):
-    w = worker([{"action": "type", "element_name": "Quantity", "value": f"x{MARKER}", "thought": f"I use {MARKER}"},
-                reply(f"The key is {MARKER}", "go"), reply("fine", "go"), {"fail": 401, "reason": f"bad key {MARKER}"}])
+@pytest.mark.parametrize("key", [MARKER, GO_KEY], ids=["openrouter", "opencode"])
+def test_no_key_is_in_a_file_of_the_session(worker, key):
+    w = worker([{"action": "type", "element_name": "Quantity", "value": f"x{key}", "thought": f"I use {key}"},
+                reply(f"The key is {key}", "go"), reply("fine", "go"), {"fail": 401, "reason": f"bad key {key}"}],
+               env={"OPENCODE_API_KEY": GO_KEY})
     w.ready()
     w.say("go")
     turn = w.turn(1)
@@ -374,13 +378,13 @@ def test_the_key_is_in_no_file_of_the_session(worker):
     w.say("more")
     assert "[key removed]" in w.turn(2)["detail"]
     w.end()
-    assert scan([w.folder], MARKER) == [] and MARKER not in "".join(
+    assert scan([w.folder], key) == [] and key not in "".join(
         p.read_text(encoding="utf-8", errors="ignore") for p in w.folder.rglob("*") if p.is_file())
 
 
-def test_a_crash_does_not_print_the_key(worker):
-    w = worker(hooks={"crash": True})
+def test_a_crash_does_not_print_the_keys(worker):
+    w = worker(hooks={"crash": True}, env={"OPENCODE_API_KEY": GO_KEY})
     assert w.process.wait(timeout=15) == 1
     log = (w.folder / "session.log").read_text(encoding="utf-8")
-    assert "RuntimeError" in log and MARKER not in log and w.events()[-1] == w.events("session_ended")[0]
+    assert "RuntimeError" in log and MARKER not in log and GO_KEY not in log and w.events()[-1] == w.events("session_ended")[0]
     assert w.events()[-1]["reason"] == "error"

@@ -39,6 +39,7 @@ from src.workspace.expect import expected
 from src.workspace.inbox import Inbox
 from src.workspace.model import BillingProblem, Budget, CostLimit, LiveTransport, ScriptedTransport, SessionModel
 from src.workspace.oracle import DataCheck, Snapshot, TurnNotes, case_verdict, snapshot
+from src.workspace.provider import SCRIPTED, Provider, all_keys, choose
 from src.workspace.setup import merged, public, test_text, write_numbers
 from src.workspace.stage import Stage
 
@@ -48,7 +49,7 @@ FIRST_PICTURE_S = 2.0
 BEAT_EVERY_S = 0.25
 PRESS_APPLY = "Press Apply for a fresh browser and mini MES"
 NO_MORE_TURNS = "This session has reached its last turn. Start a new session."
-LIVE, SCRIPTED = "live", "scripted"
+LIVE = "live"            # the other mode is SCRIPTED: the test model, without cost
 
 
 class Interrupted(Exception):
@@ -187,24 +188,22 @@ class World:
 
 
 class Session:
-    def __init__(self, folder: Path, start: dict, key: str | None, settings, playwright):
-        self.folder, self.start, self.key, self.playwright = folder, start, key, playwright
+    def __init__(self, folder: Path, start: dict, provider: Provider, keys: tuple[str, ...], settings, playwright):
+        self.folder, self.start, self.keys, self.playwright = folder, start, keys, playwright
         self.hooks = dict(start.get("hooks") or {}) if start["mode"] == SCRIPTED else {}   # for the tests only
-        self.events, self.inbox = EventWriter(folder, key), Inbox(folder)
+        self.events, self.inbox = EventWriter(folder, keys), Inbox(folder)
         self.mode, self.pace = start["mode"], start.get("pace") or "normal"
-        self.model_name = settings.llm_model if self.mode == LIVE else "scripted test model"
+        if self.mode == SCRIPTED:
+            provider = Provider(SCRIPTED, "scripted test model", (0.15, 0.50), plan=bool(self.hooks.get("plan")))
+        self.model_name, self.plan = provider.shown, provider.plan
         self.headless = settings.headless_mode
         self.worker = identity(os.getpid())
         self.budget = Budget(start["limit_usd"], on_change=lambda **amounts: self.emit("budget", **amounts))
-        if self.mode == LIVE:
-            prices = (settings.llm_price_input_per_mtok or 0, settings.llm_price_output_per_mtok or 0)
-            transport = LiveTransport(key)
-        else:
-            prices, transport = (0.15, 0.50), ScriptedTransport(start["script"], folder, key)
-        self.model = SessionModel(transport, self.budget, model=self.model_name, prices=prices, emit=self.emit, key=key,
+        transport = LiveTransport(provider) if self.mode == LIVE else ScriptedTransport(start["script"], folder, keys)
+        self.model = SessionModel(transport, self.budget, provider, emit=self.emit, keys=keys,
                                   ledger=folder / USAGE_FILE, wait=self.wait, checkpoint=self.checkpoint,
                                   temperature=settings.llm_temperature)
-        self.planner = ChatPlanner(self.model, {}, key)
+        self.planner = ChatPlanner(self.model, {}, keys)
         self.browser = self.world = self.data_check = None
         self.setup, self.case_id, self.title = start["setup"], start.get("case_id"), ""
         self.worlds = self.turn = 0
@@ -229,10 +228,10 @@ class Session:
     def save(self) -> None:
         """session.json: what the dashboard and a newly opened page need to know, as a whole."""
         write_json_atomic(self.folder / SESSION_FILE, scrub(
-            {"id": self.folder.name, "status": self.status, "mode": self.mode, "model": self.model_name, "pace": self.pace,
+            {"id": self.folder.name, "status": self.status, "mode": self.mode, "model": self.model_name, "plan": self.plan, "pace": self.pace,
              "turn": self.turn, "title": self.title, "case_id": self.case_id, "setup": self.setup,
              "money": self.budget.amounts(), "worker": self.worker, "mes": self.mes_identity, "ended": self.ending or None},
-            self.key))
+            self.keys))
 
     # ---- waiting and commands ----------------------------------------------------------------
 
@@ -359,7 +358,7 @@ class Session:
         except Exception as error:  # noqa: BLE001 - whatever failed, the worker goes on without a world
             if world is not None:
                 world.close()
-            self._lose_world(scrub(str(error).splitlines()[0][:200] if str(error) else type(error).__name__, self.key))
+            self._lose_world(scrub(str(error).splitlines()[0][:200] if str(error) else type(error).__name__, self.keys))
             return False
         self.world, self.data_check = world, DataCheck(setup, first)
         self.planner.known = public(setup)
@@ -369,7 +368,7 @@ class Session:
         self.save()
         if not self.announced:
             self.announced = True
-            self.emit("session_started", mode=self.mode, model=self.model_name, pace=self.pace, setup=setup,
+            self.emit("session_started", mode=self.mode, model=self.model_name, plan=self.plan, pace=self.pace, setup=setup,
                       limit_usd=self.budget.limit / 1e6)
         self.emit("state_applied", setup=setup, bug=setup["bug"], expected=expected(setup), title=self.title,
                   case_id=case_id, ms=round((time.monotonic() - started) * 1000))
@@ -396,14 +395,14 @@ class Session:
         self.deadline = started + self.hooks.get("turn_seconds", limits.TURN_SECONDS)
         self.model.turn, self.model.step, self.model.failure, self.model.spent_in_turn = turn, 0, "", 0
         self.planner.last_reply = None
-        self.planner.on_request = lambda request: append_jsonl(folder / "requests.jsonl", scrub({"text": request}, self.key))
+        self.planner.on_request = lambda request: append_jsonl(folder / "requests.jsonl", scrub({"text": request}, self.keys))
         self.save()
         self.emit("turn_started", turn=turn, command=command, source="case" if is_test else "chat", text=shown,
                   case_id=self.case_id if is_test else None, title=self.title if is_test else None,
                   expected=expected(self.setup) if is_test else None)
         stage = Stage(world.page, turn=turn, emit=self.emit, wait=lambda s: self.wait(s * 1000), checkpoint=self.checkpoint,
                       pace=lambda: limits.PACE[self.pace], model=self.model, recorder=recorder,
-                      trace=lambda entry: append_jsonl(folder / TRACE_FILE, scrub(entry, self.key)))
+                      trace=lambda entry: append_jsonl(folder / TRACE_FILE, scrub(entry, self.keys)))
         self.working = True
         try:
             status, error_kind, detail = self._act(message, part_id, stage, folder)
@@ -436,7 +435,7 @@ class Session:
             {"turn": turn, "source": "case" if is_test else "chat", "text": shown, "title": self.title if is_test else None,
              "setup": self.setup, "pace": self.pace, "status": status, "error_kind": error_kind, "detail": detail, "reply": reply,
              "steps": stage.steps, "ms": ms, "cost_usd": cost, "submissions": [s.fields for s in submissions],
-             "blocked_forms": stage.blocked_forms, "pages_shown": stage.pages_shown, "oracle": oracle_result}, self.key))
+             "blocked_forms": stage.blocked_forms, "pages_shown": stage.pages_shown, "oracle": oracle_result}, self.keys))
         self.save()
 
     def _act(self, message: str, part_id: str, stage: Stage, folder: Path) -> tuple[str, str | None, str]:
@@ -461,7 +460,7 @@ class Session:
             if self.world is not None:
                 try:
                     stage.page.evaluate("1")
-                    return "error", "browser", scrub(str(error).splitlines()[0][:200], self.key)
+                    return "error", "browser", scrub(str(error).splitlines()[0][:200], self.keys)
                 except PlaywrightError:
                     self._lose_world("the browser page does not answer")
             return "error", "page_gone", "the browser page is gone"
@@ -471,7 +470,7 @@ class Session:
                                           "step_retries_exhausted": f"a step failed too often ({result.error})"}
         if kind == "model_unreachable" and self.model.failure != "network":
             kind = "model_failed"
-        return "error", kind, words.get(kind, scrub(result.error, self.key))
+        return "error", kind, words.get(kind, scrub(result.error, self.keys))
 
     def _note(self, status: str, stage: Stage, submissions: list) -> str:
         """What the next turns must know, written by the worker and not by the model (design 6.6)."""
@@ -549,10 +548,11 @@ def main(argv: list[str] | None = None) -> int:
     if len(args) != 1:
         print("usage: python -m src.workspace.session <session folder>", file=sys.stderr)
         return 2
-    folder, key = Path(args[0]).resolve(), None
+    folder, keys = Path(args[0]).resolve(), ()
     try:
         settings = load_settings()
-        key = settings.openrouter_api_key
+        keys = all_keys(settings)
+        provider = choose(settings)
         start = json.loads((folder / START_FILE).read_text(encoding="utf-8"))
         (folder / BEAT_FILE).touch()
         write_json_atomic(folder / SESSION_FILE, {"id": folder.name, "status": "starting", "worker": identity(os.getpid())})
@@ -561,10 +561,10 @@ def main(argv: list[str] | None = None) -> int:
             print("the dashboard did not register this session", file=sys.stderr)
             return 3
         with sync_playwright() as playwright:
-            session = Session(folder, start, key, settings, playwright)
+            session = Session(folder, start, provider, keys, settings, playwright)
             try:
                 if session.hooks.get("crash"):
-                    raise RuntimeError(f"test hook: a crash that names {key}")
+                    raise RuntimeError(f"test hook: a crash that names {keys}")
                 session.run()
                 session.close(session.ending)
             except BaseException:
@@ -573,7 +573,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         return 3
     except Exception as error:  # noqa: BLE001 - the last line of defence: nothing with the key is printed
-        print(f"{type(error).__name__}: {scrub(str(error), key)}", file=sys.stderr)
+        print(f"{type(error).__name__}: {scrub(str(error), keys)}", file=sys.stderr)
         return 1
     return 0
 

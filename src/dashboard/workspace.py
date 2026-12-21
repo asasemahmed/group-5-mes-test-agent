@@ -7,8 +7,8 @@
     POST /session/<id>/command       a message, a test, "Stop", ... for the running session
     POST /session/<id>/end           end the session
 
-The dashboard never talks to the model. It passes on whether a key is set, never the key, and
-refuses a message that contains it. /mockup is the same page fed with a sample story.
+The dashboard never talks to the model. It passes on whether a key is set, never a key, and
+refuses a message that contains one. /mockup is the same page fed with a sample story.
 """
 
 import asyncio
@@ -28,6 +28,7 @@ from src.workspace.cases import DEFAULT_CASE, load_cases, title_for
 from src.workspace.events import read_after, scrub
 from src.workspace.expect import expected
 from src.workspace.inbox import CommandError
+from src.workspace.provider import OPENCODE, Provider, all_keys, choose
 from src.workspace.session import LIVE, SCRIPTED, SESSION_FILE
 from src.workspace.setup import SetupError, merged, seed_values, validate
 
@@ -47,20 +48,31 @@ def _settings() -> Settings | None:
 
 
 def without_key(text: str) -> str:
-    settings = _settings()
-    return scrub(text, settings.openrouter_api_key if settings else None)
+    return scrub(text, all_keys(_settings()))
 
 
-def why_not_live(settings: Settings | None) -> str | None:
+def _provider() -> Provider | None:
+    """Who would run the model of a session started now; None if .env is not valid."""
+    try:
+        return choose(settings) if (settings := _settings()) else None
+    except ConfigError:
+        return None
+
+
+def why_not_live(provider: Provider | None) -> str | None:
     """Why no session with the real model can start, or None."""
-    if settings is None or not settings.openrouter_api_key:
-        return "no_key"
-    if not settings.llm_price_input_per_mtok or not settings.llm_price_output_per_mtok:
+    if provider is None:
+        return "bad_settings"
+    if not provider.key:
+        return "no_go_key" if provider.name == OPENCODE else "no_key"
+    if min(provider.prices) <= 0:
         return "no_prices"
     return None if limits.LIVE_ENABLED else "live_off"
 
 
-REFUSALS = {"no_key": "OPENROUTER_API_KEY is not set in the file .env.",
+REFUSALS = {"no_key": "Neither OPENROUTER_API_KEY nor OPENCODE_API_KEY is set in the file .env.",
+            "no_go_key": "WORKSPACE_PROVIDER is opencode, but OPENCODE_API_KEY is not set in the file .env.",
+            "bad_settings": "The settings in the file .env are not valid. `python -m src.workspace.probe --info-only` says why.",
             "no_prices": "The model's prices are not set in the file .env, so the cost cannot be limited.",
             "live_off": "Live sessions are switched off until the price check has passed."}
 
@@ -124,8 +136,8 @@ def add_workspace(app: FastAPI, page, checked, session_script: Path | None = Non
 
     @app.get("/api/workspace")
     def api_workspace():
-        settings, job = _settings(), jobs.status()
-        reason = None if session_script else why_not_live(settings)
+        provider, job = _provider(), jobs.status()
+        reason = None if session_script else why_not_live(provider)
         session = current()
         running = bool(session and session.process.poll() is None)
         if job and job["running"] and not session:
@@ -137,7 +149,8 @@ def add_workspace(app: FastAPI, page, checked, session_script: Path | None = Non
         return {
             "cases": [case | {"expected": expected(case["setup"])} for case in load_cases().values()], "default_case": DEFAULT_CASE,
             "parts": seed["parts"], "work_orders": {k: v["title"] for k, v in seed["work_orders"].items()},
-            "model": "scripted test model" if session_script else settings.llm_model if settings else "",
+            "model": "scripted test model" if session_script else provider.shown if provider else "",
+            "plan": bool(provider and provider.plan and not session_script),
             "limit_usd": limits.DEFAULT_LIMIT_USD, "max_limit_usd": limits.MAX_LIMIT_USD,
             "blocked": reason, "blocked_text": REFUSALS.get(reason, ""),
             "job": {"name": job["name"], "page": job["page"]} if reason == "busy" else None,
@@ -177,7 +190,7 @@ def add_workspace(app: FastAPI, page, checked, session_script: Path | None = Non
     async def start(request: Request):
         if (refused := checked(request, None)) is not None:
             return refused
-        if not session_script and (reason := why_not_live(_settings())) is not None:
+        if not session_script and (reason := why_not_live(_provider())) is not None:
             return _error(REFUSALS[reason], 409)
         try:
             data = await _body(request)
@@ -203,9 +216,8 @@ def add_workspace(app: FastAPI, page, checked, session_script: Path | None = Non
             return refused
         try:
             data = await _body(request)
-            settings = _settings()
-            key = settings.openrouter_api_key if settings else None
-            if key and key in json.dumps(data, ensure_ascii=False):
+            text = json.dumps(data, ensure_ascii=False)
+            if any(key in text for key in all_keys(_settings())):
                 return _error("Your message contains the API key. It was not sent or stored.", 400)
             valid = inbox.validate(data)
         except (CommandError, SetupError, ValueError) as error:

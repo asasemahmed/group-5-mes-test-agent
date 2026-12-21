@@ -51,12 +51,13 @@
     W.useSources({ cases: info.cases, parts: info.parts, workOrders: info.work_orders, expect });
     if (info.session) return follow(info.session.id);
     W.reset();
-    W.state.limit = info.limit_usd;
+    Object.assign(W.state, { limit: info.limit_usd, model: info.model, plan: info.plan });
     W.apply({ type: "page_state", state: "ready", ...asState(info.cases.find((c) => c.id === info.default_case)) });
     if (info.lost) W.apply({ type: "page_state", state: "lost", reason: info.lost });
     if (info.blocked) {
-      const state = info.blocked === "no_prices" ? "no_key" : info.blocked;
-      const blocker = info.job || { title: info.blocked === "no_prices" ? "No prices" : "", text: info.blocked_text };
+      const title = { no_key: "", no_go_key: "No OpenCode key", no_prices: "No prices", bad_settings: "The settings are not valid" }[info.blocked];
+      const state = title === undefined ? info.blocked : "no_key";        // one look for everything that is missing in .env
+      const blocker = info.job || { title, text: info.blocked_text };
       W.apply({ type: "page_state", state, blocker });
       if (state === "busy") waitForTheOther();
     }

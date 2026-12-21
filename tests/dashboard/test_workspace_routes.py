@@ -19,6 +19,7 @@ from tests.workspace.conftest import ISSUE, MARKER, click, reply
 
 HOST = {"Host": "127.0.0.1"}
 SETUP = {"test": ISSUE}
+GO_KEY = "oc_sk_marker_0123456789"
 
 
 class Client:
@@ -216,7 +217,7 @@ def test_the_old_stop_route_ends_only_the_session_it_names(dashboard):
 
 
 @pytest.mark.parametrize("settings, reason", [
-    (Settings(openrouter_api_key=None), "no_key"), (None, "no_key"),
+    (Settings(openrouter_api_key=None), "no_key"), (None, "bad_settings"),
     (Settings(openrouter_api_key="k", llm_price_input_per_mtok=0.0, llm_price_output_per_mtok=0.5), "no_prices"),
     (Settings(openrouter_api_key="k", llm_price_input_per_mtok=0.1, llm_price_output_per_mtok=0.5), "live_off")])
 def test_a_live_session_that_may_not_start(dashboard, monkeypatch, settings, reason):
@@ -227,6 +228,24 @@ def test_a_live_session_that_may_not_start(dashboard, monkeypatch, settings, rea
         refused = d.post("/session/start", {"setup": SETUP})
         assert refused.status_code == 409 and refused.json()["error"] and d.app.state.jobs.status() is None
         assert not (d.reports / "sessions").exists()
+
+
+def test_a_live_session_on_an_opencode_plan(dashboard, monkeypatch):
+    monkeypatch.setattr(workspace_module, "_settings", lambda: Settings(openrouter_api_key="k"))
+    monkeypatch.setattr(limits, "LIVE_ENABLED", True)
+    api = dashboard(live=True).http
+    info = api.get("/api/workspace").json()
+    assert (info["model"], info["plan"], info["blocked"]) == ("z-ai/glm-5.3-flash", False, None)
+    monkeypatch.setenv("OPENCODE_API_KEY", GO_KEY)                            # looked at anew for every session
+    info = api.get("/api/workspace").json()
+    assert (info["model"], info["plan"], info["blocked"]) == ("glm-5.3-flash (OpenCode Go)", True, None)
+    monkeypatch.setenv("OPENCODE_MODEL", "another-model")
+    assert api.get("/api/workspace").json()["blocked"] == "no_prices"
+    monkeypatch.setenv("WORKSPACE_PROVIDER", "somebody")
+    assert api.get("/api/workspace").json()["blocked"] == "bad_settings"
+    monkeypatch.setenv("WORKSPACE_PROVIDER", "opencode")
+    monkeypatch.setenv("OPENCODE_API_KEY", "")
+    assert api.get("/api/workspace").json()["blocked"] == "no_go_key"
 
 
 def test_bad_requests_change_nothing(dashboard):
@@ -242,15 +261,17 @@ def test_bad_requests_change_nothing(dashboard):
     assert not (d.folder / "commands.jsonl").exists()
 
 
-def test_a_message_with_the_key_is_neither_sent_nor_stored(dashboard):
+@pytest.mark.parametrize("key", [MARKER, GO_KEY], ids=["openrouter", "opencode"])
+def test_a_message_with_a_key_is_neither_sent_nor_stored(dashboard, monkeypatch, key):
+    monkeypatch.setenv("OPENCODE_API_KEY", GO_KEY)
     d = dashboard()
     d.start()
     d.until("state_applied")
-    refused = d.command("m", "message", text=f"my key is {MARKER}")
-    assert refused.status_code == 400 and "It was not sent or stored" in refused.text and MARKER not in refused.text
+    refused = d.command("m", "message", text=f"my key is {key}")
+    assert refused.status_code == 400 and "It was not sent or stored" in refused.text and key not in refused.text
     d.end()
-    assert all(MARKER.encode() not in p.read_bytes() for p in d.reports.rglob("*") if p.is_file())
-    assert MARKER not in d.http.get("/api/workspace").text + d.http.get("/").text
+    assert all(key.encode() not in p.read_bytes() for p in d.reports.rglob("*") if p.is_file())
+    assert key not in d.http.get("/api/workspace").text + d.http.get("/").text
 
 
 # ---- numbers and pages ----------------------------------------------------------------------------------------------

@@ -169,8 +169,12 @@ to `.env` and put an [OpenRouter](https://openrouter.ai) key into it:
 OPENROUTER_API_KEY=...
 ```
 
-`.env` is ignored by git. The key is sent only to `https://openrouter.ai` and is never written
-to records or logs. All other settings have defaults in `src/config.py`.
+The live workspace can use an [OpenCode Go](https://opencode.ai/docs/console/go/) subscription
+instead: add `OPENCODE_API_KEY=...`. Single runs and the benchmark always use OpenRouter
+([docs/run.md](docs/run.md), "The model provider of the workspace").
+
+`.env` is ignored by git. Each key is sent only to its own provider and is never written to
+records or logs. All other settings have defaults in `src/config.py`.
 
 ## 7. The four commands
 
