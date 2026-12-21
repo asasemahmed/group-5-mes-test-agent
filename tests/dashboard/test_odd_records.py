@@ -105,7 +105,7 @@ def test_unknown_folders_are_not_found(client):
 
 def test_a_folder_name_with_url_characters_is_linked_correctly(client, reports):
     experiment(reports, "x y#z%q", progress={"status": "complete"})
-    home = client.get("/").text
+    home = client.get("/bench").text
     assert 'href="/experiments/experiments/x%20y%23z%25q"' in home
     assert client.get("/experiments/experiments/x%20y%23z%25q").status_code == 200
 

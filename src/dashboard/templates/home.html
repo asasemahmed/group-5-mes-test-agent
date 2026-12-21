@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Test bench</h1>
+<h1>Benchmark and past runs</h1>
 {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
 
 {% if job and job.failed %}
 <section class="panel failed-job">
-  <strong>The last {{ 'single run' if job.kind == 'run' else 'benchmark' }} ended with an error</strong>
+  <strong>The last {{ job.name | lower }} ended with an error</strong>
   <span class="muted">{{ job.path }} · exit code {{ job.exit_code }}</span>
   {% if job.log_tail %}<pre class="log">{{ job.log_tail }}</pre>{% endif %}
 </section>
@@ -14,7 +14,7 @@
 {% if job and job.running %}
 <section class="panel running">
   <div>
-    <strong>{{ 'Single run' if job.kind == 'run' else 'Benchmark' }} {{ 'is stopping' if job.stopping else 'in progress' }}</strong>
+    <strong>{{ job.name }} {{ 'is stopping' if job.stopping else 'in progress' }}</strong>
     <span class="muted">{{ job.path }} · since {{ job.started_at[11:19] }} UTC</span>
   </div>
   <div class="actions">

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ experiment.experiment_id if experiment else path }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/">Test bench</a> / experiment</p>
+<p class="crumbs"><a href="/bench">Test bench</a> / experiment</p>
 {% set s = experiment.summary if experiment else none %}
 <div id="experiment" data-path="{{ path }}" data-status="{{ experiment.status if experiment else state.status }}">
   {% if not experiment %}
@@ -9,7 +9,7 @@
     <h1>This benchmark did not start</h1>
     <p class="lead">{{ path }}</p>
     <pre class="notice bad log">{{ state.message }}</pre>
-    <p><a class="button" href="/">Back to the test bench</a></p>
+    <p><a class="button" href="/bench">Back to the test bench</a></p>
     {% else %}
     <h1>Starting…</h1>
     <p class="muted">The runner is checking its settings and copying its inputs.</p>

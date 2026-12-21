@@ -19,13 +19,15 @@
   const BUGS = { "DEF-01": "Over-issue accepted", "DEF-02": "Warning missing", "DEF-03": "Double deduction" };
   const NO_ANSWER = { step_limit: "the agent needed too many steps", timeout: "the time for this turn ran out",
     step_retries_exhausted: "a step failed too often" };
+  const MOST = 2;                                              // dollars: the highest stop amount of a session
   const MODEL = "model", BROWSER = "browser", ORACLE = "oracle", YOU = "you";
 
   // ---- state ------------------------------------------------------------------------------
 
   function fresh() {
     return { phase: "ready", mode: "", model: "", limit: 0.25, spent: 0, reserved: 0, pace: "normal",
-      title: "", about: "", setup: null, expected: null,      // the selected test
+      title: "", about: "", setup: null, expected: null, caseId: null,   // the selected test
+      stale: false, broken: false,                            // the picture is not the current one; there is no usable page
       page: "Mini MES", picture: "", box: null, tag: "Agent", cursor: null,
       who: YOU, headline: "No session yet.", detail: "", since: null, step: 0,
       turn: null,                                             // the turn that runs or ran last: {n, isTest}
@@ -53,6 +55,13 @@
     Object.assign(s, { phase, who, headline, detail: detail || "", since: since ?? null, cover: null, ways: [], result: null });
   }
 
+  // Without a usable page only a fresh world helps: "Apply" and "Run test" make one.
+  function broken(s) {
+    show(s, "error", YOU, "The browser is gone", "Press Apply for a fresh browser and mini MES.");
+    s.ways = [["apply", "Apply"]];
+  }
+  const nextLimit = (s) => Math.min(MOST, s.limit * 2);
+
   function sentence(e) {
     const target = e.target ? `"${e.target}"` : "";
     switch (e.action) {
@@ -71,21 +80,35 @@
   const on = {
     // the page itself: no session yet, starting, or no way to have one
     page_state(s, e) {
-      if (e.setup) Object.assign(s, { setup: e.setup, expected: e.expected, title: e.title, about: e.about || "" });
+      if (e.setup) Object.assign(s, { setup: e.setup, expected: e.expected, title: e.title, about: e.about || "", caseId: e.case_id ?? null });
       const text = { ready: "No session yet.", starting: "Starting the browser and the mini MES",
         live_off: "The live agent is not released yet.", no_key: "The live agent needs the key.", busy: "No live session can start now.", lost: e.reason || "The program that ran the session stopped." };
       show(s, e.state, YOU, text[e.state], "", e.state === "starting" ? e.at : null);
       if (e.state === "starting") s.who = BROWSER;
-      s.cover = e.state;
+      Object.assign(s, { cover: e.state, blocker: e.blocker || null, stale: false, broken: false });
+      if (e.state !== "starting") s.mode = "";
+    },
+    reset_started(s, e) {
+      if (e.reason === "start") { on.page_state(s, { state: "starting", at: e.at }); return; }
+      show(s, "starting", BROWSER, "Setting up a fresh browser and mini MES", "", e.at);
+      Object.assign(s, { stale: true, broken: false, resetBy: e.reason, box: null, cursor: null, step: 0 });
+    },
+    reset_needed(s, e) {
+      Object.assign(s, { stale: true, broken: true, box: null, cursor: null, resetReason: e.reason });
+      broken(s);
+      say(s, { kind: "note", bad: true, text: `The browser or the mini MES is gone (${e.reason}).` });
     },
     session_started(s, e) {
-      Object.assign(s, { mode: e.mode, model: e.model, limit: e.limit_usd, pace: e.pace });
+      Object.assign(s, { mode: e.mode, model: e.model, limit: e.limit_usd, pace: e.pace, spent: 0, reserved: 0 });
       show(s, "your_turn", YOU, "Your turn", "Type a message or run a test.");
       if (e.mode === "sample") say(s, { kind: "note", text: "Sample story with recorded and scripted answers. No model was called." });
     },
     state_applied(s, e) {
-      Object.assign(s, { setup: e.setup, expected: e.expected, title: e.title || s.title, box: null, cursor: null });
+      Object.assign(s, { setup: e.setup, expected: e.expected, title: e.title || s.title, caseId: e.case_id ?? s.caseId, box: null, cursor: null, page: "Home",
+        stale: false, broken: false });
       show(s, "your_turn", YOU, "Your turn", "The data is fresh. Type a message or run a test.");
+      if (s.resetBy === "apply") say(s, { kind: "note", text: "Fresh browser and data. Earlier issues are gone." });
+      s.resetBy = "";
     },
     turn_started(s, e) {
       Object.assign(s, { step: 0, reply: null, turn: { n: e.turn, isTest: e.source === "case" } });
@@ -98,14 +121,14 @@
     queued(s, e) { say(s, { kind: "user", text: e.text, queued: true, command: e.id }); },
     call_start(s, e) {
       const again = e.kind === "first" ? "" : " (second try)";
-      s.step = e.step;
+      s.step = e.step; s.page = e.title;
       show(s, "thinking", MODEL, "Waiting for the model" + again, `It is looking at the page "${e.title.replace(" · Mini MES", "")}".`, e.at);
       s.box = null; s.tag = "Agent";
     },
     call_delta(s, e) { s.detail = e.thought; },
     call_end(s, e) { s.spent = e.spent_usd; s.reserved = e.reserved_usd; },
     budget(s, e) {
-      if (s.phase === "limit" && e.limit_usd > s.limit) show(s, "your_turn", YOU, "Your turn", "Type a message or run a test.");
+      if (s.phase === "limit" && e.limit_usd > s.limit && !s.broken) show(s, "your_turn", YOU, "Your turn", "Type a message or run a test.");
       Object.assign(s, { spent: e.spent_usd, reserved: e.reserved_usd, limit: e.limit_usd });
     },
     answer_invalid(s, e) { s.detail = "The answer could not be used. The model is asked again."; },
@@ -142,7 +165,8 @@
       s.spent = e.spent_usd; s.box = null; s.tag = "Agent";
       const isTest = s.turn.isTest;
       const totals = `${e.steps} steps, ${Math.round((e.ms?.total || 0) / 1000)} s, ${usd(e.cost_usd)}`;
-      const again = isTest ? [["run", "Run test again (fresh data)"]] : e.submitted ? [] : [["retry", "Try again"]];
+      if (s.broken) { broken(s); return; }                    // only a fresh world helps, whatever the turn did
+      const again = isTest ? [["run", "Run test again (fresh data)"]] : e.can_retry ?? !e.submitted ? [["retry", "Try again"]] : [];
       const sent = !isTest && e.submitted ? "An issue was already sent in this turn. Ask the agent to check the result." : "";
       if (e.status === "done" && isTest) {
         show(s, "verdict", YOU, "", "");
@@ -156,14 +180,14 @@
         say(s, { kind: "note", text: `You stopped the agent after step ${e.steps}.` });
       } else if (e.status === "limit") {
         show(s, "limit", YOU, `Stopped at ${money(s.limit)}`, "No further request was sent to the model.");
-        s.ways = [["raise", `Raise the limit to ${money(s.limit * 2)}`]];
+        if (s.limit < MOST) s.ways = [["raise", `Raise the limit to ${money(nextLimit(s))}`]];
         say(s, { kind: "note", bad: true, text: `The session reached its stop amount of ${money(s.limit)}.` });
       } else if (e.error_kind === "model_unreachable") {
         show(s, "offline", YOU, "The model could not be reached", sent || "Check the internet connection.");
         s.ways = again.concat([["replay", "Play the recorded run (replay)"]]);
         say(s, { kind: "note", bad: true, text: "No answer: the model could not be reached." });
       } else {
-        const why = NO_ANSWER[e.error_kind] || "something went wrong";
+        const why = NO_ANSWER[e.error_kind] || e.detail || "something went wrong";
         show(s, "error", YOU, `No answer: ${why}`, sent || "The browser and the data are still there.");
         s.ways = again;
         say(s, { kind: "note", bad: true, text: `No answer: ${why}.` });
@@ -173,9 +197,10 @@
     speed(s, e) { s.pace = e.pace; },
     session_ended(s, e) {
       const why = { user: "You ended the session.", idle: "The session ended after 20 minutes without a message.",
-        age: "The session ended after two hours." }[e.reason] || "The session ended unexpectedly.";
+        age: "The session ended after two hours." }[e.reason];
+      if (!why) { on.page_state(s, { state: "lost", reason: "The program that ran the session stopped." }); return; }
       show(s, "ready", YOU, why, "");
-      s.cover = "ready";
+      Object.assign(s, { cover: "ready", mode: "", stale: false, broken: false });
     },
     mock_picture(s, e) { s.picture = e.src; s.page = e.title; },   // the mock-up only; the live page plays video
   };
@@ -208,7 +233,7 @@
     if (agent === "FAIL" && check.verdict === "PASS") return "The agent reported a bug, the oracle found none";
     if (agent === "FAIL" && check.verdict === "FAIL")
       return check.claim_true ? "The agent found the bug" : "The agent reported a problem that is not confirmed";
-    return "";
+    return "";                                                // the two plates say already why there is nothing to compare
   }
 
   function expectation(expected) {
@@ -219,6 +244,7 @@
   }
 
   function renderTop(s) {
+    set("mode", { live: "Live", scripted: "Scripted model, not live" }[s.mode] ?? $("mode").dataset.label);
     set("model", s.model); $("model").title = s.model;
     $("money").replaceChildren("Spent ", h("b", {}, usd(s.spent)), s.reserved ? `, ${usd(s.reserved)} reserved` : "", `, stops at ${money(s.limit)}`);
     document.querySelector(`#speed input[value="${s.pace}"]`).checked = true;
@@ -264,10 +290,10 @@
         h("div", { class: "buttons" }, button("run", "Run test", true), button("start", "Start live session"))];
       case "live_off": return [h("h2", {}, "Live sessions are switched off"), h("p", {}, "They are switched off until the price check has passed."),
         h("div", { class: "buttons" }, recorded)];
-      case "no_key": return [h("h2", {}, "No API key"), h("p", {}, "Put OPENROUTER_API_KEY into the file .env and start the program again."),
+      case "no_key": return [h("h2", {}, s.blocker?.title || "No API key"), h("p", {}, s.blocker?.text || "Put OPENROUTER_API_KEY into the file .env and start the program again."),
         h("div", { class: "buttons" }, recorded)];
-      case "busy": return [h("h2", {}, "A benchmark is running"), h("p", {}, "A live session can start when it has ended."),
-        h("p", {}, h("a", { href: "/bench" }, "Show the benchmark"))];
+      case "busy": return [h("h2", {}, `A ${(s.blocker?.name || "Benchmark").toLowerCase()} is running`), h("p", {}, "A live session can start when it has ended."),
+        h("p", {}, h("a", { href: s.blocker?.page || "/bench" }, "Show it"))];
       default: return [];
     }
   }
@@ -282,7 +308,8 @@
 
     const at = (value, size) => `${(100 * value / size).toFixed(3)}%`;
     const cursor = s.cursor || { x: VIEW.width / 2, y: VIEW.height * 0.45 };
-    $("cursor").hidden = Boolean(s.cover);
+    $("screen").classList.toggle("stale", s.stale);
+    $("cursor").hidden = Boolean(s.cover) || s.stale;
     $("cursor").style.left = at(cursor.x, VIEW.width);
     $("cursor").style.top = at(cursor.y, VIEW.height);
     $("cursor").classList.toggle("flip", cursor.x > VIEW.width * 0.8);
@@ -321,11 +348,12 @@
 
   function dataLines(data) {
     if (data.status !== "ok") return [h("p", {}, `The data could not be read: ${data.reason}`)];
-    const since = { start: "there since the data was set", before: "from an earlier turn", now: "new in this turn" };
-    return data.findings.map((line) => h("p", {}, line.text, h("span", { class: "foot" }, ` (${since[line.since] || line.since})`)));
+    const since = { start: "there since the data was set", before: "from an earlier turn", new: "new in this turn", changed: "changed in this turn",
+      seen: "seen at an earlier check", first_seen: "first seen now; the check before could not be read" };
+    return data.lines.map((line) => h("p", {}, line.text, h("span", { class: "foot" }, ` (${since[line.since]})`)));
   }
 
-  const clean = (data) => data.status === "ok" && !data.findings.length;
+  const clean = (data) => data.status === "ok" && !data.lines.length;
 
   const mark = () => h("span", { class: "mark", "aria-hidden": "true" });
 
@@ -385,9 +413,9 @@
 
   function renderComposer(s) {
     const working = ["thinking", "acting"].includes(s.phase);
-    const closed = Boolean(s.cover);
+    const closed = Boolean(s.cover) || s.stale;
     $("text").disabled = $("send").disabled = closed;
-    $("text").placeholder = closed ? "Start a session first" : "Ask or tell the agent something";
+    $("text").placeholder = s.cover ? "Start a session first" : s.broken ? "Press Apply first" : "Ask or tell the agent something";
     $("stop").hidden = !working;
     set("send", working ? "Queue" : "Send");
     if (s.phase === "question" && document.activeElement !== $("text")) $("text").focus({ preventScroll: true });
@@ -427,7 +455,7 @@
   function fillSetup() {
     const form = $("numbers").elements, test = draft.test;
     $("cases").replaceChildren(...sources.cases.map((c) => h("button", { type: "button", role: "option", "aria-selected": String(c.id === draft.caseId),
-      onclick: () => { draft = draftFrom(c.setup, c.title, c.id); fillSetup(); } },
+      onclick: () => { draft = draftFrom(c.setup, c.title, c.id); draft.fromCase = c.id; fillSetup(); } },
       h("i", { class: c.setup.bug ? "bug" : null, title: c.setup.bug ? "Hidden bug on" : "No bug" }), c.title, h("span", { class: "brief" }, c.brief))),
       h("p", { class: "legend" }, h("i"), "A hidden bug is on. The agent is not told."));
     form.type.value = test.type;
@@ -482,6 +510,7 @@
     if (!$("setup").hidden) { openSetup(false); return; }
     const match = sources.cases.find((c) => c.title === state.title);
     draft = draftFrom(state.setup, state.title, match?.id);
+    draft.fromCase = match?.id || state.caseId;
     fillSetup();
     openSetup(true);
   });
@@ -489,8 +518,9 @@
   $("numbers").addEventListener("change", readSetup);
   $("reset").addEventListener("click", () => {
     const ready = sources.cases.find((c) => c.id === draft.caseId);
-    if (ready && !ready.setup.parts && !ready.setup.work_orders) return;   // it has the values of the data files already
-    draft = draftFrom({ test: draft.test, bug: draft.bug }, ready ? `Custom (from ${ready.title})` : draft.title, null);
+    const seed = draftFrom({ test: draft.test, bug: draft.bug }, draft.title, null);
+    if (ready && JSON.stringify([seed.parts, seed.work_orders]) === JSON.stringify([draft.parts, draft.work_orders])) return;
+    draft = { ...seed, title: ready ? `Custom (from ${ready.title})` : draft.title, fromCase: draft.fromCase };
     fillSetup();
   });
   $("run").addEventListener("click", () => actions.run?.());
@@ -524,7 +554,8 @@
   setInterval(renderTimer, 100);
 
   window.Workspace = {
-    actions, apply, render, useSources, openSetup,
+    actions, apply, render, useSources, openSetup, nextLimit: () => nextLimit(state),
+    picture(url) { state.picture = url; $("picture").hidden = false; $("picture").src = url; },   // a new picture of the video
     reset() { state = fresh(); },
     useClock(now) { clock = now; },
     get state() { return state; },

@@ -158,7 +158,7 @@ def test_a_refused_benchmark_shows_its_reason(dashboard):
     assert "This benchmark did not start" in page and "SP-99" in page and "Starting…" not in page
     job = dashboard.get("/api/job").json()["job"]
     assert job["failed"] and job["exit_code"] == 2 and "SP-99" in job["log_tail"]
-    assert "ended with an error" in dashboard.get("/").text
+    assert "ended with an error" in dashboard.get("/bench").text
 
 
 def test_limits_of_the_form_are_enforced_on_the_server(dashboard):

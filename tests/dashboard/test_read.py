@@ -20,7 +20,7 @@ def client():
 
 
 def test_pages_render(client):
-    home = client.get("/")
+    home = client.get("/bench")
     assert home.status_code == 200
     assert EXPERIMENT in home.text and "SP-03-agent_with_verification-defect-sample" in home.text
     assert client.get(f"/runs/{RUN}").status_code == 200

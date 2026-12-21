@@ -9,10 +9,10 @@
 <body>
 <p class="too-small">Make the window larger to use the workspace.</p>
 
-<div class="app" id="app" data-state="ready">
+<div class="app" id="app" data-state="ready"{% if not mock %} data-token="{{ token }}"{% endif %}>
   <header class="bar">
     <strong class="name"><span class="mark" aria-hidden="true"></span>MES test agent</strong>
-    <span class="mode" id="mode">{{ mode_label }}</span>
+    <span class="mode" id="mode" data-label="{{ mode_label }}">{{ mode_label }}</span>
     <span class="quiet" id="model"></span>
     <span class="push"></span>
     <fieldset class="speed" id="speed">
@@ -22,7 +22,7 @@
       <label><input type="radio" name="pace" value="fast"><span>Fast</span></label>
     </fieldset>
     <span class="money" id="money"></span>
-    <a href="{{ bench_url }}" title="Benchmark and past runs">Past runs</a>
+    <a href="/bench" title="Benchmark and past runs">Past runs</a>
     <button type="button" class="plain" id="theme">Dark</button>
     <button type="button" class="small" id="end">End session</button>
   </header>
@@ -118,6 +118,8 @@
 <script src="/static/mock/story.js"></script>
 <script src="/static/mock/states.js"></script>
 <script src="/static/mock/player.js"></script>
+{% else %}
+<script src="/static/workspace-live.js"></script>
 {% endif %}
 </body>
 </html>

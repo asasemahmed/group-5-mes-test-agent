@@ -50,7 +50,8 @@ LAYOUT = """() => {
     if (!shown(area)) continue;
     const box = area.getBoundingClientRect();
     for (const el of area.querySelectorAll('*')) {
-      if (!shown(el) || el.closest('.who, .speed input, option, svg')) continue;
+      // the headline's own line cuts it with an ellipsis; its full text is in the chat and in the title
+      if (!shown(el) || el.closest('.who, #headline, .speed input, option, svg')) continue;
       inside(el, box, selector);
       // only an element that hides what does not fit can cut a text (Windows' font is taller than a tight line)
       const style = getComputedStyle(el);
@@ -209,7 +210,7 @@ def test_data_that_could_not_be_read_is_never_shown_as_right(page, dashboard_url
     look(page, dashboard_url, "oracle")
     page.evaluate("""(event) => {
       const W = window.Workspace, oracle = window.MOCK_STORY.find((e) => e.type === 'oracle');
-      const data = { status: 'unreadable', reason: 'the API did not answer', findings: [] };
+      const data = { status: 'unreadable', reason: 'the API did not answer', lines: [] };
       W.apply({ ...oracle, case: event === 'case' ? oracle.case : null, data });
       W.render();
     }""", event)

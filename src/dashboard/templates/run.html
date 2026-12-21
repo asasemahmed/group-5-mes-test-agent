@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ run.run_id if run else path }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/">Test bench</a> / run</p>
+<p class="crumbs"><a href="/bench">Test bench</a> / run</p>
 <div id="run" data-path="{{ path }}">
   <h1 id="run-title">{% if run %}{{ run.scenario_id }} · {{ approach_names.get(run.approach, run.approach) }} · {{ run.defect_state }}{% elif failure is not none %}This run did not start{% else %}Starting…{% endif %}</h1>
 

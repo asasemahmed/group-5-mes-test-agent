@@ -8,11 +8,12 @@
 </head>
 <body>
   <header class="bar">
-    <a class="brand" href="/">MES test bench</a>
+    <a class="brand" href="/bench">MES test bench</a>
+    <a href="/">Workspace</a>
     {% if job %}
       <a class="job {{ 'job-on' if job.running else '' }}" href="{{ job.page | urlencode }}">
-        {% if job.running %}<span class="dot"></span>{{ 'Single run' if job.kind == 'run' else 'Benchmark' }} running
-        {% else %}Last job: {{ job.kind }}, {{ 'stopped' if job.stopped else ('failed' if job.failed else 'ended') }}{% endif %}
+        {% if job.running %}<span class="dot"></span>{{ job.name }} running
+        {% else %}Last job: {{ job.name | lower }}, {{ 'stopped' if job.stopped else ('failed' if job.failed else 'ended') }}{% endif %}
       </a>
     {% endif %}
   </header>

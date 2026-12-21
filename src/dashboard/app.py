@@ -20,7 +20,7 @@ from src.config import ROOT
 from src.dashboard.jobs import MAX_CONCURRENCY, MAX_REPEATS, STOP_FILE, JobManager, JobRefused
 from src.dashboard.security import RESPONSE_HEADERS, TOKEN_HEADER, host_allowed, new_token, refusal
 from src.dashboard.store import OutsideReports, Store
-from src.dashboard.workspace import add_workspace
+from src.dashboard.workspace import add_workspace, without_key
 from src.harness.records import utc_now
 from src.harness.spec import APPROACHES
 from src.scenarios import load_demo, load_dev, load_scored, load_set, set_of
@@ -58,7 +58,10 @@ def _usd(value) -> str:
     return "n/a" if number is None else f"${number:.4f}"
 
 
-def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, stop_grace_s: float = 20.0) -> FastAPI:
+def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, stop_grace_s: float = 20.0,
+               session_script: Path | None = None, session_hooks: dict | None = None) -> FastAPI:
+    """`session_script` and `session_hooks` are for tests only (no command line sets them): with a
+    script, sessions of the workspace run with the scripted model instead of the real one."""
     store = Store(reports_dir)
     jobs = JobManager(reports_dir, source_root=source_root, stop_grace_s=stop_grace_s)
     token = new_token()
@@ -88,7 +91,7 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
     def job_state() -> dict | None:
         job = jobs.status()
         if job and job["failed"]:
-            job["log_tail"] = store.log_tail(job["path"])
+            job["log_tail"] = without_key(store.log_tail(job["path"]))
         return job
 
     def page(request: Request, name: str, status_code: int = 200, **context) -> HTMLResponse:
@@ -138,8 +141,8 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
 
     # ---- pages ------------------------------------------------------------------------------
 
-    @app.get("/", response_class=HTMLResponse)
-    def home(request: Request):
+    @app.get("/bench", response_class=HTMLResponse)
+    def bench(request: Request):
         return home_page(request)
 
     @app.get("/runs/{path:path}", response_class=HTMLResponse)
@@ -317,5 +320,5 @@ def create_app(reports_dir: Path = ROOT / "reports", source_root: Path = ROOT, s
             return home_page(request, error=str(error), status_code=409)
         return RedirectResponse(quote(job["page"]), status_code=303)
 
-    add_workspace(app, page)
+    add_workspace(app, page, checked, session_script=session_script, session_hooks=session_hooks)
     return app

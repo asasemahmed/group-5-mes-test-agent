@@ -155,7 +155,7 @@ def build(out: Path = OUT_DIR) -> list[dict]:
                         "expected_stock": EXPECTED["stock"], "stock": stock,
                         "claim_true": claim_is_true(reply["claim"], facts) if reply["claim"] else None,
                         "evidence": f"{len(recorder.submissions)} issue form sent, accepted"},
-                  data={"status": "ok", "reason": None, "findings": []})
+                  data={"status": "ok", "reason": None, "lines": []})
         story.add("turn_ended", turn=1, status="done", steps=acted, submitted=True,
                   ms={"total": int((story.clock - started) * 1000)}, cost_usd=story.spent, spent_usd=story.spent)
 
@@ -167,7 +167,7 @@ def build(out: Path = OUT_DIR) -> list[dict]:
             if acted:
                 story.add("oracle_start", 0.3, turn=number)
                 story.add("oracle", 0.6, turn=number, case=None, agent_verdict=None,
-                          data={"status": "ok", "reason": None, "findings": [
+                          data={"status": "ok", "reason": None, "lines": [
                               {"text": f"{facts.part_id} stock is {stock}, the rules give {EXPECTED['stock']}",
                                "since": "before"}]})
             story.add("turn_ended", turn=number, status="done", steps=acted, submitted=False,
