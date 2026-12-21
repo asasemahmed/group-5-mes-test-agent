@@ -11,7 +11,7 @@
 
 <div class="app" id="app" data-state="ready">
   <header class="bar">
-    <strong class="name">MES test agent</strong>
+    <strong class="name"><span class="mark" aria-hidden="true"></span>MES test agent</strong>
     <span class="mode" id="mode">{{ mode_label }}</span>
     <span class="quiet" id="model"></span>
     <span class="push"></span>
@@ -22,7 +22,7 @@
       <label><input type="radio" name="pace" value="fast"><span>Fast</span></label>
     </fieldset>
     <span class="money" id="money"></span>
-    <a href="{{ bench_url }}">Benchmark and past runs</a>
+    <a href="{{ bench_url }}" title="Benchmark and past runs">Past runs</a>
     <button type="button" class="plain" id="theme">Dark</button>
     <button type="button" class="small" id="end">End session</button>
   </header>
@@ -32,7 +32,7 @@
     <dl class="facts" id="facts"></dl>
     <span class="push"></span>
     <button type="button" id="edit" aria-expanded="false" aria-controls="setup">Edit</button>
-    <button type="button" class="primary" id="run">Run test</button>
+    <button type="button" class="go" id="run">Run test</button>
   </div>
 
   <main class="stage" aria-label="The agent's browser">
@@ -67,7 +67,7 @@
         <p id="expect"></p>
         <button type="button" class="plain" id="reset">Reset to seed data</button>
         <button type="button" id="apply">Apply</button>
-        <button type="button" class="primary" id="run-setup">Run test</button>
+        <button type="button" class="go" id="run-setup">Run test</button>
       </div>
     </section>
   </main>
@@ -95,14 +95,14 @@
   <aside class="chat" aria-label="Chat with the agent">
     <h1>Chat</h1>
     <ol class="messages" id="messages" aria-live="polite"></ol>
-    <form class="composer" id="composer">
+    <form class="composer" id="composer"><div class="box">
       <textarea id="text" rows="2" maxlength="1000" dir="auto" placeholder="Ask or tell the agent something" aria-label="Message to the agent"></textarea>
       <div class="send-row">
         <span class="quiet" id="hint">Your messages are sent to the model provider.</span>
         <button type="button" class="stop" id="stop" hidden>Stop</button>
         <button type="submit" class="primary" id="send">Send</button>
       </div>
-    </form>
+    </div></form>
   </aside>
 </div>
 

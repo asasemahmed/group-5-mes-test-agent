@@ -197,7 +197,7 @@
     return node;
   }
   const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
-  const button = (name, text, primary) => h("button", { type: "button", class: primary ? "primary" : null, onclick: () => actions[name]?.() }, text);
+  const button = (name, text, main) => h("button", { type: "button", class: main ? "go" : null, onclick: () => actions[name]?.() }, text);
 
   function verdictClass(verdict) { return verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : ""; }
 
@@ -236,14 +236,27 @@
     $("facts").replaceChildren(...facts.map(([name, value, kind]) => h("div", { class: kind }, h("dt", {}, name), h("dd", {}, String(value)))));
     const idle = !["starting", "thinking", "acting", "oracle", "live_off", "no_key", "busy"].includes(s.phase);
     $("edit").disabled = $("run").disabled = !idle;
-    $("run").classList.toggle("primary", !s.cover && !s.ways.length);   // one main button per state
+    $("run").classList.toggle("go", !s.cover && !s.ways.length);        // one main button per state
     if (!idle) openSetup(false);
+  }
+
+  // The selected test as a sum a person sees at once: 10 in stock - 2 issued = 8 left.
+  function sumUp(s) {
+    const test = s.setup?.test, part = test && s.setup.parts[test.part_id], expected = s.expected;
+    if (!test || !expected) return null;
+    const cell = (value, name, word) => h("div", { class: word ? "word" : null }, String(value), h("span", {}, name));
+    const sign = (text) => h("i", {}, text);
+    if (test.type === "inspect")
+      return h("div", { class: "sum-up" }, cell(part.stock, "in stock"), sign(part.stock < part.reorder_level ? "<" : "≥"), cell(part.reorder_level, "reorder level"),
+        sign(":"), cell(expected.warning ? "warning" : "no warning", "must be shown", true));
+    return h("div", { class: "sum-up" }, cell(part.stock, "in stock"), sign("−"), cell(test.qty, "issued"), sign("="),
+      expected.accepted ? cell(expected.stock, "must be left") : cell("rejected", `the stock must stay ${expected.stock}`, true));
   }
 
   function coverContent(s) {
     const recorded = button("replay", "Play the recorded run (replay)");
     switch (s.cover) {
-      case "ready": return [h("h2", {}, s.title), h("p", {}, s.about),
+      case "ready": return [h("h2", {}, s.title), sumUp(s), h("p", {}, s.about),
         h("div", { class: "buttons" }, button("run", "Run test", true), button("start", "Start live session")),
         h("p", { class: "quiet" }, "Run test starts a live session and one test, about $0.01. Start live session is free until you send a message.")];
       case "starting": return [h("h2", {}, "Starting the browser and the mini MES")];
@@ -263,7 +276,7 @@
     set("page-title", s.cover ? "Mini MES" : s.page);
     set("window-flag", s.cover ? "" : s.mode === "live" ? "Live" : s.mode === "sample" ? "Sample" : s.mode ? "Scripted" : "");
     $("cover").hidden = !s.cover;
-    if (s.cover) $("cover").replaceChildren(...coverContent(s)); else $("cover").replaceChildren();
+    if (s.cover) $("cover").replaceChildren(...coverContent(s).filter(Boolean)); else $("cover").replaceChildren();
     $("picture").hidden = !s.picture;
     if (s.picture && $("picture").getAttribute("src") !== s.picture) $("picture").src = s.picture;
 
@@ -314,12 +327,14 @@
 
   const clean = (data) => data.status === "ok" && !data.findings.length;
 
+  const mark = () => h("span", { class: "mark", "aria-hidden": "true" });
+
   const draw = {
     user: (item) => h("li", { class: "user" }, h("div", { class: "text", dir: "auto" }, item.text), item.queued ? h("span", { class: "queued" }, "Queued") : null),
     test: (item) => h("li", { class: "test" }, h("strong", {}, `Test: ${item.title}`), h("div", { class: "text", dir: "auto" }, item.text)),
-    agent: (item) => h("li", { class: "agent-says" }, h("div", { class: "text", dir: "auto" }, item.text),
+    agent: (item) => h("li", { class: "agent-says" }, mark(), h("div", { class: "text", dir: "auto" }, item.text),
       item.verdict ? h("span", { class: `chip ${verdictClass(item.verdict)}` }, `Agent says ${item.verdict}`) : null),
-    steps: (item) => h("li", { class: "steps" }, h("ol", {}, ...item.steps.map((step, i) => {
+    steps: (item) => h("li", { class: "steps" }, mark(), h("ol", {}, ...item.steps.map((step, i) => {
       const current = item.active && i === item.steps.length - 1;
       return h("li", { class: current ? "current" : null }, h("details", { open: current },
         h("summary", {}, h("span", { class: "no" }, String(step.n)), h("span", { class: "what", title: step.what }, step.what)),

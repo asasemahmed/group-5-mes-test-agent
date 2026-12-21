@@ -2,8 +2,9 @@
 
 Status: proposed on 21.12.2026. The review ended after four rounds without acceptance; the
 findings of the last round were worked in afterwards without another review. Phase 0 of the
-plan is done (21.12.2026). Phase 1, the mock-up, is built and waits for the user's approval
-(gate 1.3). The steps are in
+plan is done (21.12.2026). Phase 1, the mock-up, was approved by the user on 21.12.2026 with
+the wish for a more beautiful screen; section 4.3 describes the look that came out of it. The
+steps are in
 [live-agent-workspace-impl-plan.md](live-agent-workspace-impl-plan.md). The system as it is
 today is described in [../architecture.md](../architecture.md); the first design is
 [local-mes-test-agent-design.md](local-mes-test-agent-design.md).
@@ -87,8 +88,8 @@ Benchmark, past runs and scripted runs are on `/bench`.
 
 ### 4.2 Layout
 
-A grid with a fixed top bar (48 px), the test line (44 px), the video, the status band
-(5.2 rem: 78 to 94 px) and a right rail for the chat. The page never scrolls as a whole; only the chat's
+A grid with a fixed top bar (48 px), the test line (50 px), the video, the status band
+(5.6 rem: 84 to 100 px) and a right rail for the chat. The page never scrolls as a whole; only the chat's
 message list scrolls. Below 1180 px width or 680 px height the page shows one sentence: "Make
 the window larger to use the workspace."
 
@@ -168,28 +169,34 @@ bubbles wrap.
 
 ### 4.3 Visual direction
 
-A calm instrument panel that continues the stage's shop-floor idea, not a chat product.
+The screen is a machine and its operator's desk. The machine, that is the agent's browser and
+the status band with the signal tower, stands in a dark anthracite housing, so the live picture
+is the brightest thing on the screen and the lit lamp really glows. The operator's side, that
+is the top bar, the test line and the chat, is light. The colours are the ones a factory uses.
 
 - **Type.** System fonts only. Text: `system-ui, -apple-system, "Segoe UI", sans-serif`
   (these cover Arabic on macOS and Windows). Numbers, part ids and the verdict words:
   `"DIN Alternate", Bahnschrift, "Segoe UI", sans-serif` with tabular figures (both are
-  system fonts, as on the stage today). Sizes 13 (labels), 15 (text), 20 (the intention), 28
-  (the verdict words). Labels in sentence case, normal letter spacing.
-- **Colour, light (default).** Background `#F3F4F1`, surfaces `#FFFFFF`, text `#1B2128`,
-  secondary text `#5B646E`, lines `#DADDD6`. One meaning per colour: yellow `#F5B400` is the
-  agent (cursor, step numbers, focus ring); steel blue `#1F5F99` is the oracle; green
-  `#1E7A45` is PASS; red `#C0352B` is FAIL and "Stop"; amber `#9A6200` is a warning or a
-  limit. Buttons are dark with white text; one primary button per state.
-- **Colour, dark.** Background `#14181D`, surfaces `#1D232A`, text `#E9ECEF`, secondary
-  `#9AA3AC`, lines `#2E3640`; PASS `#3DBE6B`, FAIL `#F0533F`, oracle `#5AA2E0`. The switch is
-  kept in the browser's local storage.
-- **Spacing.** A 4 px grid: 4, 8, 12, 16, 24, 32. Corners 8 px for panels, 6 px for controls.
-  Hairline borders; one soft shadow under the browser window.
+  system fonts, as on the stage today). Labels in sentence case, normal letter spacing.
+- **The test as a sum.** The Ready screen shows the selected test as one large line: "10 in
+  stock - 2 issued = 8 must be left", or "3 in stock < 4 reorder level: warning". In the test
+  line every value stands under its name.
+- **Colour, people's side.** Background `#EFF1F0`, surfaces `#FFFFFF`, text `#20262A`,
+  secondary text `#596268`, lines `#D8DCDB`.
+- **Colour, machine side** (and the whole page in the dark theme). Housing `#32393D`, band
+  `#23292D`, surfaces `#2B3236`, text `#F1F3F3`, secondary `#A9B2B6`, lines `#434C51`.
+- **One meaning per signal colour.** Yellow `#F9B000` is the agent: its cursor, its mark in the
+  chat, the current step, and the one button that sets it to work ("Run test"). Blue is the
+  oracle, green PASS, red FAIL and "Stop", amber a warning or a limit. All other buttons are
+  neutral; there is one yellow button per state. The switch between light and dark is kept in
+  the browser's local storage.
+- **Spacing.** A 4 px grid. Corners 10 to 12 px for panels, 8 px for controls. Hairline
+  borders; one soft shadow under the browser window and the setup panel.
 - **Motion.** State changes 150 ms. A new chat message fades in and rises 4 px in 180 ms. The
-  cursor glides in 350 ms times the speed factor. The only repeating motion is the counting
-  timer. With "reduce motion" set in the system, nothing moves.
-- **Not used:** gradients, glows, gradient text, emoji, uppercase tracked labels, pulsing
-  dots.
+  cursor glides in 350 ms times the speed factor. The one big moment is the end of a test: the
+  oracle's plate opens from left to right next to what the agent said. The only repeating
+  motion is the counting timer. With "reduce motion" set in the system, nothing moves.
+- **Not used:** gradients, gradient text, emoji, uppercase tracked labels, pulsing dots.
 - **Right to left.** Every chat bubble and the message field have `dir="auto"` and
   `text-align: start`: an Arabic message is set right to left, an English one left to right.
   The rest of the interface stays left to right.
@@ -236,7 +243,7 @@ The top bar's label is "Live" only for a session with the real model. The other 
 | Back to the data files' values | "Reset to seed data" |
 | Speed | "Slow", "Normal", "Fast" |
 | Money | "Spent $0.0041, stops at $0.25" (plus ", $0.0030 reserved" while requests are unanswered). "Spent" is what the provider reported. |
-| Second page | "Benchmark and past runs" |
+| Second page | "Past runs" (its title: "Benchmark and past runs") |
 | End | "End session" |
 | Fallback | "Play the recorded run (replay)" |
 | After a failed turn | "Try again" or "Run test again (fresh data)" (section 6.7) |

@@ -126,7 +126,7 @@ def test_every_state_fits_and_says_what_it_must(page, dashboard_url, size):
         assert [w for w in WORDS.get(state, []) if w not in text] == [], state
         if state in LAMP:
             assert page.locator("#tower .on").all_inner_texts() == [LAMP[state]], state
-        assert page.locator(".app button.primary:visible:enabled:not(#send)").count() <= 1, state
+        assert page.locator(".app button.go:visible:enabled").count() <= 1, state
     assert wrong == {}
 
 

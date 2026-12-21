@@ -5,9 +5,9 @@ Companion to [live-agent-workspace-design.md](live-agent-workspace-design.md). R
 
 Status: proposed on 21.12.2026. The review ended after four rounds without acceptance; the
 findings of the last round were worked in afterwards without another review. Phase 0 is done
-(21.12.2026, results in step 0.1). Phase 1, the mock-up, is built (steps 1.1 and 1.2, tests
-pass) and waits for the user's approval: step 1.3 is a gate, and no step of phase 2 or later
-starts before it.
+(21.12.2026, results in step 0.1). Phase 1 is done: the user approved the mock-up on 21.12.2026
+(gate 1.3) with the wish for a more beautiful screen; the new look is described in design 4.3.
+Phase 2 has started.
 
 ## How to read this plan
 
