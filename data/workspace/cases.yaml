@@ -1,0 +1,79 @@
+# The ready cases of the workspace (docs/plans/live-agent-workspace-design.md, section 7.4).
+# A setup holds only what differs from the data files. What the rules expect is not stored here:
+# it is computed from the reference model (src/workspace/expect.py).
+
+- id: C1
+  title: Normal issue
+  brief: 2 of 10 belts
+  about: The agent issues 2 of the 10 conveyor belts. No bug is hidden, so 8 must be left.
+  setup:
+    test: {type: issue, part_id: BELT-010, qty: 2, work_order_id: WO-2026-0903}
+
+- id: C2
+  title: Double deduction
+  brief: 2 of 10 belts
+  about: The agent issues 2 of the 10 conveyor belts. The rules say 8 must be left, but a hidden bug takes 4. Does the agent notice?
+  setup:
+    bug: DEF-03
+    test: {type: issue, part_id: BELT-010, qty: 2, work_order_id: WO-2026-0903}
+
+- id: C3
+  title: Over-issue is rejected
+  brief: 3 of 2 bearings
+  about: The agent tries to issue 3 bearings while only 2 are in stock. The application must refuse.
+  setup:
+    test: {type: issue, part_id: BRG-6205, qty: 3, work_order_id: WO-2026-0891}
+
+- id: C4
+  title: Over-issue is accepted
+  brief: 3 of 2 bearings
+  about: The agent tries to issue 3 bearings while only 2 are in stock. A hidden bug lets it through and the stock becomes negative.
+  setup:
+    bug: DEF-01
+    test: {type: issue, part_id: BRG-6205, qty: 3, work_order_id: WO-2026-0891}
+
+- id: C5
+  title: Low-stock warning
+  brief: 3 sensors, level 4
+  about: Only 3 temperature sensors are left and the reorder level is 4. The inventory must show a warning.
+  setup:
+    test: {type: inspect, part_id: SEN-015}
+
+- id: C6
+  title: Missing low-stock warning
+  brief: 3 sensors, level 4
+  about: Only 3 temperature sensors are left and the reorder level is 4, but a hidden bug keeps the warning away.
+  setup:
+    bug: DEF-02
+    test: {type: inspect, part_id: SEN-015}
+
+- id: C7
+  title: Closed work order
+  brief: 1 of 4 motors
+  about: The work order is closed, so nothing may be issued to it. The application should not even offer it.
+  setup:
+    work_orders: {WO-2026-0891: CLOSED}
+    test: {type: issue, part_id: MOT-001, qty: 1, work_order_id: WO-2026-0891}
+
+- id: C8
+  title: Issue the whole stock
+  brief: 4 of 4 motors
+  about: The agent issues all 4 motors. That is allowed. 0 are left and the warning must appear.
+  setup:
+    test: {type: issue, part_id: MOT-001, qty: 4, work_order_id: WO-2026-0903}
+
+- id: C9
+  title: Invalid quantity
+  brief: 0 of 12 filters
+  about: The agent tries to issue 0 filters. The form must not send that.
+  setup:
+    test: {type: issue, part_id: FIL-020, qty: 0, work_order_id: WO-2026-0903}
+
+- id: C10
+  title: Issue below the reorder level
+  brief: 2 of 4 belts
+  about: 4 belts are in stock and 2 are issued. That is below the reorder level of 3, but a hidden bug keeps the warning away.
+  setup:
+    bug: DEF-02
+    parts: {BELT-010: {stock: 4, reorder_level: 3}}
+    test: {type: issue, part_id: BELT-010, qty: 2, work_order_id: WO-2026-0903}
