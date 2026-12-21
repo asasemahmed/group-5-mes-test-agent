@@ -12,6 +12,7 @@ There are two ways to show the agent:
 > messages correctly, one of them in Arabic: 1.4 to 6 seconds per message, $0.0015 together. Not
 > tried yet with the real model in the workspace: "Run test" and the ten ready cases. On an
 > OpenCode Go plan the check passed and a session with three chat messages worked (GLM-5.3 Flash).
+> With DeepSeek V4.1 Flash only the check was done so far.
 
 ## Before the presentation
 
