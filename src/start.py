@@ -1,5 +1,7 @@
 """Start everything with one command: the dashboard, a mini MES to look at, and a demo if asked.
 
+The short way is ./run.sh (Windows: .\\run.bat): it needs no active virtual environment.
+
 Usage (with the virtual environment active, in the repository folder):
     python -m src.start                    live workspace (port 8000) and a mini MES (port 8080), opened in the browser
     python -m src.start --demo             the same, then the free offline demo (replay of DEMO-01)
@@ -19,7 +21,9 @@ from datetime import datetime
 from pathlib import Path
 
 from src.config import ROOT, ConfigError, load_settings
+from src.dashboard import workspace
 from src.harness.proctree import kill_tree
+from src.workspace.provider import choose
 
 DASHBOARD_PORT = 8000
 MES_PORT = 8080
@@ -80,6 +84,18 @@ def confirm_live() -> bool:
     return answer.strip().lower() in ("y", "yes")
 
 
+def live_model() -> str:
+    """Which model the live workspace will use, or why it cannot use one. Never shows a key."""
+    try:
+        provider = choose(load_settings())
+    except ConfigError:
+        provider = None
+    why = workspace.why_not_live(provider)
+    if why:
+        return f"live model: none. {workspace.REFUSALS[why]} The offline demo needs none: --demo"
+    return f"live model: {provider.shown}"
+
+
 def start(command: list[str]) -> subprocess.Popen:
     """Start a child in the repository folder with this Python; its output goes to this terminal."""
     return subprocess.Popen(command, cwd=ROOT)
@@ -137,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
         if mes_url:
             show(mes_url)
         show(dashboard_url)                      # last, so the live workspace is the tab in front
+
+        print(live_model(), flush=True)
 
         if args.demo or args.live:
             run_id = demo_run_id()

@@ -37,7 +37,7 @@ There are two ways to show the agent:
 ## The workspace
 
 ```bash
-python -m src.start
+./run.sh          # Windows: .\run.bat
 ```
 
 | On the screen | What it is |
@@ -122,7 +122,7 @@ Open http://127.0.0.1:8000/bench. In "Single run":
 - **Live** (needs internet; about $0.006 for DEMO-01, $0.002 for SP-03): untick "Scripted
   replies", press "Start run" and confirm the question about the cost.
 
-Shorter: `python -m src.start --demo` starts everything, runs the offline demo and opens the
+Shorter: `./run.sh --demo` starts everything, runs the offline demo and opens the
 stage (`--live` for the real model); see [run.md](run.md). A run started from a terminal can be
 watched there too; the command prints the link:
 

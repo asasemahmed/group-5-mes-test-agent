@@ -1,13 +1,35 @@
 # Run the project from a terminal
 
-Every command here is run in the repository folder, with the virtual environment active:
+## The short way: one command
+
+In the repository folder, macOS and Linux:
+
+```bash
+./run.sh
+```
+
+Windows (PowerShell):
+
+```powershell
+.\run.bat
+```
+
+It starts the live workspace and the mini MES, opens both in the browser and prints which model
+the workspace will use. **Ctrl+C stops everything.** No virtual environment has to be active, and
+with its full path the command works from any folder. The first time on a computer it creates
+`.venv` and installs the packages and Chromium (internet needed, a few minutes). Only the key has
+to be put into `.env` by hand. The options of the next section work here too, for example
+`./run.sh --demo`.
+
+Every other command on this page is run in the repository folder, with the virtual environment
+active:
 
 ```bash
 cd group-5-mes-test-agent
 source .venv/bin/activate          # Windows (PowerShell): .\.venv\Scripts\Activate.ps1
 ```
 
-## Everything with one command
+## The same without the script
 
 ```bash
 python -m src.start
@@ -27,7 +49,8 @@ benchmark and the past runs are at http://127.0.0.1:8000/bench.
 | `python -m src.start --no-browser` | Opens no browser tabs; the addresses are printed |
 
 If the dashboard is already running, the command uses it and starts only what is missing.
-The script is `src/start.py`.
+The program is `src/start.py`; `run.sh` and `run.bat` check the installation
+(`src/setup_check.py`) and call it.
 
 ## The commands one by one
 

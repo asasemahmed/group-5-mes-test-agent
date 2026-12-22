@@ -140,6 +140,9 @@ Full tables, the four runs that went wrong and the speed measurements:
 
 Needs Python 3.10 or newer and git. No Docker, no database server, no Node.js.
 
+The short way: clone the repository and run `./run.sh` in it (Windows: `.\run.bat`). The first time
+it does the setup below by itself, then it starts everything. Step by step:
+
 macOS and Linux:
 
 ```bash
@@ -179,10 +182,10 @@ records or logs. All other settings have defaults in `src/config.py`.
 ## 7. The four commands
 
 To start everything at once (the live workspace and a mini MES; `--demo` adds the free offline
-demo):
+demo), without activating anything:
 
 ```bash
-python -m src.start
+./run.sh          # Windows: .\run.bat
 ```
 
 <img src="docs/images/workspace.png" alt="The live workspace after the test Double deduction: the agent's browser in the middle, its steps in the chat on the right, and below, Agent says FAIL and Oracle says FAIL, wrong balance." width="900" />
@@ -244,6 +247,7 @@ about a minute): `python -m src.harness.measure_speed`.
 ## 8. Repository structure
 
 ```text
+run.sh, run.bat           start everything with one command
 data/                     parts, work orders, defects, settings of the published experiment,
                           the ready cases of the workspace
 docs/
